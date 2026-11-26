@@ -40,6 +40,7 @@ export interface IMyClinic {
   status: MembershipStatus;
   clinic: IClinic | null;
   roles: IRoleSummary[];
+  permissions: string[];
 }
 
 /** Payload de criação da própria clínica (POST /clinics). */
@@ -68,6 +69,8 @@ export interface IClinicSelection {
   membership_id: string;
   clinic_id: string;
   clinic: IClinic | null;
+  permissions: string[];
+  roles: IRoleSummary[];
 }
 
 export interface IClinicMember {

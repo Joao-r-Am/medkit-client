@@ -2,7 +2,12 @@ import { defineStore } from "pinia";
 import { reactive } from "vue";
 import services from "../services";
 import { clearCache } from "../services/queries";
-import type { ICreateClinic, IClinic, IMyClinic } from "../interfaces/clinic";
+import type {
+  ICreateClinic,
+  IClinic,
+  IMyClinic,
+  IRoleSummary
+} from "../interfaces/clinic";
 import { MembershipStatus } from "../interfaces/clinic";
 import { clearPendingInviteToken } from "../utils/pending-invite";
 
@@ -13,14 +18,23 @@ export interface IActiveClinicContext {
   membership_id: string;
   clinic_id: string;
   clinic: IClinic | null;
+  permissions: string[];
+  roles: IRoleSummary[];
 }
 
 function readStoredContext(): IActiveClinicContext | null {
   try {
     const raw = window.localStorage.getItem(ACTIVE_CLINIC_KEY);
     if (!raw) return null;
-    const parsed = JSON.parse(raw) as IActiveClinicContext;
-    return parsed && parsed.membership_id && parsed.clinic_id ? parsed : null;
+    const parsed = JSON.parse(raw) as Partial<IActiveClinicContext>;
+    if (!parsed?.membership_id || !parsed.clinic_id) return null;
+    return {
+      membership_id: parsed.membership_id,
+      clinic_id: parsed.clinic_id,
+      clinic: parsed.clinic ?? null,
+      permissions: parsed.permissions ?? [],
+      roles: parsed.roles ?? []
+    };
   } catch {
     return null;
   }
@@ -101,7 +115,9 @@ export const useClinicStore = defineStore("clinic", () => {
     state.activeContext = {
       membership_id: membershipId,
       clinic_id: selection.clinic_id,
-      clinic: selection.clinic
+      clinic: selection.clinic,
+      permissions: selection.permissions ?? membership.permissions ?? [],
+      roles: selection.roles ?? membership.roles
     };
     window.localStorage.setItem(
       ACTIVE_CLINIC_KEY,
@@ -189,8 +205,14 @@ export const useClinicStore = defineStore("clinic", () => {
     state.selecting = false;
   }
 
+  /** Permissão da clínica ativa (os códigos vêm de /me/clinics). */
+  function can(code: string): boolean {
+    return state.activeContext?.permissions.includes(code) ?? false;
+  }
+
   return {
     state,
+    can,
     fetchMyClinics,
     activeMemberships,
     selectMembership,

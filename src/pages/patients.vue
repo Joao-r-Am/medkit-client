@@ -30,7 +30,7 @@
           sortBy: null,
           descending: false,
           page: 1,
-          rowsPerPage: 20
+          rowsPerPage: 50
         }"
       >
         <template #body-cell-birthDate="cellProps">

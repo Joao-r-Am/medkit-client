@@ -42,6 +42,7 @@
           </q-item>
 
           <q-item
+            v-if="can('appointments.read')"
             clickable
             :active="isCurrent('/appointments')"
             active-class="app-drawer__item--active"
@@ -55,6 +56,7 @@
           </q-item>
 
           <q-item
+            v-if="can('patients.read')"
             clickable
             :active="isCurrent('/patients')"
             active-class="app-drawer__item--active"
@@ -68,6 +70,7 @@
           </q-item>
 
           <q-expansion-item
+            v-if="canSeeRegistrations"
             icon="fa-regular fa-address-card"
             label="Cadastros"
             :default-opened="route.path.startsWith('/registrations')"
@@ -77,7 +80,7 @@
           >
             <q-list class="q-pl-md">
               <q-item
-                v-for="item in registrationItems"
+                v-for="item in visibleRegistrationItems"
                 :key="item.to"
                 clickable
                 :active="isCurrent(item.to)"
@@ -94,6 +97,7 @@
           </q-expansion-item>
 
           <q-item
+            v-if="can('team.read')"
             clickable
             :active="isCurrent('/team')"
             active-class="app-drawer__item--active"
@@ -319,19 +323,33 @@ const registrationItems = [
   {
     to: "/registrations/professionals",
     icon: "fa-solid fa-user-doctor",
-    label: "Médicos / Profissionais"
+    label: "Médicos / Profissionais",
+    permission: "professionals.read"
   },
   {
     to: "/registrations/procedures",
     icon: "fa-solid fa-syringe",
-    label: "Procedimentos"
+    label: "Procedimentos",
+    permission: "procedures.read"
   },
   {
     to: "/registrations/exams",
     icon: "fa-solid fa-microscope",
-    label: "Exames"
+    label: "Exames",
+    permission: "exams.read"
   }
 ];
+
+function can(code: string): boolean {
+  return clinicStore.can(code);
+}
+
+const visibleRegistrationItems = computed(() =>
+  registrationItems.filter(item => can(item.permission))
+);
+const canSeeRegistrations = computed(
+  () => visibleRegistrationItems.value.length > 0
+);
 
 const breadcrumbItems = computed(() => {
   const items: { label: string; to?: string }[] = [];

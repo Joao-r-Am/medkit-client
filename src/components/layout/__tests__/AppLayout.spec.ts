@@ -26,6 +26,7 @@ vi.mock("@/stores/user", () => ({
 vi.mock("@/stores/clinic", () => ({
   useClinicStore: () => ({
     state: clinicContextState,
+    can: () => false,
     $reset: resetClinicStoreMock
   })
 }));
