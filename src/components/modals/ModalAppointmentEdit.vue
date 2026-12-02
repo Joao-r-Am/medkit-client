@@ -25,9 +25,11 @@
               v-model="state.patient_id.value"
               label="Paciente *"
               :options="state.patients"
+              resource="patients"
               option-label="name"
               option-value="id"
               placeholder="Selecione o paciente"
+              show-clear
               class="col-12 col-md-6"
               :rules="[validateSelection]"
             />
@@ -35,9 +37,11 @@
               v-model="state.professional_id.value"
               label="Profissional *"
               :options="state.professionals"
+              resource="professionals"
               option-label="name"
               option-value="id"
               placeholder="Selecione o profissional"
+              show-clear
               class="col-12 col-md-6"
               :rules="[validateSelection]"
               @update:model-value="onProfessionalChange"
@@ -46,6 +50,8 @@
               v-model="state.exam_id.value"
               label="Exame (opcional)"
               :options="state.exams"
+              resource="exams"
+              :filter-params="{ professionalId: state.professional_id.value }"
               option-label="name"
               option-value="id"
               placeholder="Selecione o exame"
@@ -56,6 +62,8 @@
               v-model="state.procedure_id.value"
               label="Procedimento (opcional)"
               :options="state.procedures"
+              resource="procedures"
+              :filter-params="{ professionalId: state.professional_id.value }"
               option-label="name"
               option-value="id"
               placeholder="Selecione o procedimento"
@@ -294,6 +302,8 @@ function selectSlot(slot: Slot) {
 
 function onProfessionalChange() {
   state.schedule_slot_id = null;
+  state.exam_id.value = "";
+  state.procedure_id.value = "";
 }
 
 function onManualTimeChange() {
@@ -425,20 +435,7 @@ onMounted(async () => {
   state.isLoadingData = true;
 
   try {
-    const [patients, professionals, exams, procedures, slots] =
-      await Promise.all([
-        services.patients.getAll({ limit: 200 }),
-        services.professionals.getAll({ limit: 200 }),
-        services.exams.getAll({ limit: 200 }),
-        services.procedures.getAll({ limit: 200 }),
-        services.scheduleSlots.getAll({ limit: 200 })
-      ]);
-
-    state.patients = patients;
-    state.professionals = professionals;
-    state.exams = exams;
-    state.procedures = procedures;
-    state.slots = slots;
+    state.slots = await services.scheduleSlots.getAll({ limit: 200 });
 
     if (props.appointment_id) {
       await loadAppointment(props.appointment_id);

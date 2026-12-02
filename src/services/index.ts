@@ -5,6 +5,7 @@ import AppointmentService from "./appointments";
 import ProfessionalService from "./professionals";
 import ExamService from "./exams";
 import ProcedureService from "./procedures";
+import SelectsService from "./selects";
 import ScheduleSlotService from "./schedule-slots";
 import SchedulingInvitesService from "./scheduling-invites";
 import ClinicsService from "./clinics";
@@ -18,6 +19,7 @@ export default {
   professionals: ProfessionalService,
   exams: ExamService,
   procedures: ProcedureService,
+  selects: SelectsService,
   scheduleSlots: ScheduleSlotService,
   schedulingInvites: SchedulingInvitesService,
   clinics: ClinicsService,
