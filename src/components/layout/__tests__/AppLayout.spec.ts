@@ -12,7 +12,9 @@ const {
   resetClinicStoreMock: vi.fn(),
   navigateMock: vi.fn(),
   clinicContextState: {
-    activeContext: null as null | { clinic: { name: string } }
+    activeContext: null as null | {
+      clinic: { name: string; clinic_name?: string };
+    }
   }
 }));
 
@@ -26,6 +28,7 @@ vi.mock("@/stores/user", () => ({
 vi.mock("@/stores/clinic", () => ({
   useClinicStore: () => ({
     state: clinicContextState,
+    can: () => false,
     $reset: resetClinicStoreMock
   })
 }));
@@ -106,7 +109,9 @@ describe("components/layout/AppLayout — menu do usuário", () => {
   });
 
   it("mostra avatar com iniciais, nome do usuário e clínica ativa", async () => {
-    clinicContextState.activeContext = { clinic: { name: "Clínica Alpha" } };
+    clinicContextState.activeContext = {
+      clinic: { name: "Clínica Alpha", clinic_name: "Clínica Alpha" }
+    };
 
     await mountLayout();
     await flushPromises();

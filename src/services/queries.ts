@@ -25,39 +25,54 @@ type CacheEntry = { at: number; promise: Promise<unknown> };
 
 const cache = new Map<string, CacheEntry>();
 
+/** Chaves sempre incluem a clínica ativa para impedir vazamento entre tenants. */
+function clinicScope(): string {
+  if (typeof window === "undefined") return "sem-contexto";
+  try {
+    const raw = window.localStorage.getItem("clinic");
+    const parsed = raw ? (JSON.parse(raw) as { clinic_id?: string }) : null;
+    return parsed?.clinic_id ?? "sem-contexto";
+  } catch {
+    return "sem-contexto";
+  }
+}
+
+function scoped(key: string): string {
+  return `${clinicScope()}:${key}`;
+}
+
 export function cached<T>(
   key: string,
   fetcher: () => Promise<T>,
   ttl: number = TTL
 ): Promise<T> {
-  const hit = cache.get(key);
+  const scopedKey = scoped(key);
+  const hit = cache.get(scopedKey);
   if (hit && Date.now() - hit.at < ttl) return hit.promise as Promise<T>;
 
   const promise = fetcher();
-  cache.set(key, { at: Date.now(), promise });
+  cache.set(scopedKey, { at: Date.now(), promise });
 
   // Erro nunca fica em cache: a próxima navegação precisa tentar de novo.
   promise.catch(() => {
-    if (cache.get(key)?.promise === promise) cache.delete(key);
+    if (cache.get(scopedKey)?.promise === promise) cache.delete(scopedKey);
   });
 
   return promise;
 }
 
-/** Descarta a chave e todas as derivadas (`prefixo:*`). */
+/** Descarta a chave e todas as derivadas (`prefixo:*`) da clínica ativa. */
 export function invalidate(prefix: string) {
+  const target = scoped(prefix);
+
   // Remover durante a iteração de um Map é seguro: o iterador segue a ordem
   // de inserção e não volta a chaves já visitadas.
   for (const key of cache.keys()) {
-    if (key === prefix || key.startsWith(`${prefix}:`)) cache.delete(key);
+    if (key === target || key.startsWith(`${target}:`)) cache.delete(key);
   }
 }
 
-/**
- * Descarta todo o cache. Usado na troca de clínica e no logout: as chaves
- * atuais não carregam o `clinic_id`, então dado da clínica anterior não pode
- * sobreviver à troca do contexto.
- */
+/** Descarta todo o cache. Usado na troca de clínica e no logout. */
 export function clearCache(): void {
   cache.clear();
 }

@@ -35,6 +35,12 @@
         :loading="isLoading"
         :rows="items"
         :columns="columns"
+        :pagination="{
+          sortBy: null,
+          descending: false,
+          page: 0,
+          rowsPerPage: 50
+        }"
       >
         <template v-for="(_, name) in $slots" :key="name" #[name]="slotProps">
           <slot :name="name" v-bind="slotProps ?? {}" />

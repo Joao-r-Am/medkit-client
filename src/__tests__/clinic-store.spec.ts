@@ -141,7 +141,9 @@ describe("stores/clinic", () => {
       expect(store.state.activeContext).toEqual({
         membership_id: "m1",
         clinic_id: "c1",
-        clinic: { id: "c1", name: "Clínica X" }
+        clinic: { id: "c1", name: "Clínica X" },
+        permissions: [],
+        roles: [{ id: "r1", name: "owner" }]
       });
       expect(store.state.selecting).toBe(false);
       expect(localStorage.getItem("token")).toBe("tenant-token");
