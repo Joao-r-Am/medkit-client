@@ -110,6 +110,7 @@ export const useClinicStore = defineStore("clinic", () => {
     }
 
     const selection = data.data;
+
     // A troca de clínica muda o escopo de tudo que está em cache.
     clearCache();
     state.activeContext = {

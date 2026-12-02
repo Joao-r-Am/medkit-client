@@ -20,6 +20,7 @@ export interface IAddress {
 export interface IClinic {
   id: string;
   name: string;
+  clinic_name?: string | null;
   email?: string | null;
   cnpjf?: string | null;
   phone?: string | null;

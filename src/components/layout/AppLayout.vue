@@ -315,9 +315,12 @@ const userInitials = computed(() => {
   return initials || "?";
 });
 
-const activeClinicName = computed(
-  () => clinicStore.state.activeContext?.clinic?.name ?? "Nenhuma clínica ativa"
-);
+const activeClinicName = computed(() => {
+  return (
+    clinicStore.state.activeContext?.clinic?.clinic_name ??
+    "Nenhuma clínica ativa"
+  );
+});
 
 const registrationItems = [
   {
