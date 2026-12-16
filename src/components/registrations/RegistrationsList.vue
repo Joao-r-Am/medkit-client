@@ -1,13 +1,11 @@
 <template>
-  <div class="app-registrations col flex column">
+  <div class="app-registrations flex column">
     <div class="row items-center justify-between q-mb-md q-gutter-y-sm">
       <div></div>
       <slot name="header-actions" />
     </div>
 
-    <div
-      class="app-registrations__panel app-table-frame col flex column overflow-hidden"
-    >
+    <div class="app-registrations__panel app-table-frame flex column">
       <div
         v-if="hasError"
         class="col column items-center justify-center q-py-xl"
@@ -31,7 +29,6 @@
       </div>
       <AppTable
         ref="tableRef"
-        class="col"
         :loading="isLoading"
         :rows="items"
         :columns="columns"
@@ -101,8 +98,6 @@ defineExpose({ reload });
 // a coluna encolheria até o conteúdo em vez de ocupar a área disponível.
 .app-registrations {
   width: 100%;
-  max-width: 80rem;
-  margin: 0 auto;
 }
 
 .app-registrations__title {
@@ -119,15 +114,8 @@ defineExpose({ reload });
   color: #6b7280;
 }
 
-.app-registrations__panel {
-  padding: 8px;
-  background: #fff;
-  border-radius: 12px;
-  outline: 1px solid #f3f4f6;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
-
-  @media (min-width: 640px) {
-    padding: 16px;
-  }
+:deep(.app-registrations__panel) {
+  // A AppTable já tem moldura própria; o painel só organiza o conteúdo.
+  min-width: 0;
 }
 </style>

@@ -6,25 +6,20 @@ export const STATUS_OPTIONS = [
   { label: "Cancelado", value: "CANCELLED" }
 ];
 
-type StatusStyleMap = Record<string, { chip?: string; dot?: string }>;
+/** Cores dos status de agendamento (pills do redesign). */
+export type StatusTone = { bg: string; text: string; dot: string };
 
-const statusStyles: StatusStyleMap = {
-  SCHEDULED: {
-    chip: "bg-blue-100 text-blue-700",
-    dot: "bg-blue-500"
-  },
-  CONFIRMED: {
-    chip: "bg-green-100 text-green-700",
-    dot: "bg-green-500"
-  },
-  COMPLETED: {
-    chip: "bg-gray-200 text-gray-700",
-    dot: "bg-gray-400"
-  },
-  CANCELLED: {
-    chip: "bg-red-100 text-red-700",
-    dot: "bg-red-500"
-  }
+const statusTones: Record<string, StatusTone> = {
+  SCHEDULED: { bg: "#EAF0F4", text: "#2A5570", dot: "#2E5A7A" },
+  CONFIRMED: { bg: "#E4EDE4", text: "#2E4F38", dot: "#3B6246" },
+  COMPLETED: { bg: "#EDE3D2", text: "#4A3B33", dot: "#8A7256" },
+  CANCELLED: { bg: "#F8E6E1", text: "#8E3322", dot: "#A33B28" }
+};
+
+const neutralTone: StatusTone = {
+  bg: "#F6EFE2",
+  text: "#5B4C43",
+  dot: "#6F6056"
 };
 
 const statusLabelsMap: Record<string, string> = {
@@ -34,12 +29,8 @@ const statusLabelsMap: Record<string, string> = {
   CANCELLED: "Cancelado"
 };
 
-export function statusClass(status: string) {
-  return statusStyles[status]?.chip ?? "bg-gray-100 text-gray-600";
-}
-
-export function statusDotClass(status: string) {
-  return statusStyles[status]?.dot ?? "bg-gray-400";
+export function statusTone(status: string): StatusTone {
+  return statusTones[status] ?? neutralTone;
 }
 
 export function statusLabel(status: string) {

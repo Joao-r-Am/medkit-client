@@ -1,5 +1,5 @@
 <template>
-  <AppLayout title="Agendamentos">
+  <AppLayout title="Agendamentos" :fit="activeTab !== 'tabela'">
     <div
       class="app-page-content app-page-content--wide col flex column remove-margin"
     >
@@ -509,8 +509,9 @@ onUnmounted(() => {
   margin: 16px 0;
 }
 
-// O painel ativo preenche a área restante; o scroll fica dentro de cada
-// componente (tabela, calendário, agenda), nunca na página.
+// O painel ativo preenche a área restante. No calendário e na semana a
+// página fica presa na altura da janela (AppLayout `fit`) e o scroll fica
+// dentro do componente; na tabela a página cresce e rola normalmente.
 :deep(.q-tab-panels) {
   display: flex;
   flex-direction: column;

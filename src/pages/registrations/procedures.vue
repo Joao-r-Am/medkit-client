@@ -21,35 +21,31 @@
         />
       </template>
 
-      <template #body-cell-duration_minutes="cellProps">
-        <q-td :props="cellProps">
-          {{ cellProps.row.duration_minutes ?? "-" }}
-        </q-td>
+      <template #cell-duration_minutes="cellProps">
+        {{ cellProps.row.duration_minutes ?? "-" }}
       </template>
 
-      <template #body-cell-actions="cellProps">
-        <q-td :props="cellProps" class="text-right">
-          <q-btn
-            v-if="canWrite"
-            flat
-            round
-            dense
-            size="sm"
-            icon="fa-solid fa-pen"
-            class="text-grey-6"
-            data-test="edit-procedure"
-            @click="editProcedure(cellProps.row)"
-          />
-          <q-btn
-            flat
-            round
-            dense
-            size="sm"
-            icon="fa-solid fa-trash"
-            color="negative"
-            @click="deleteProcedure(cellProps.row)"
-          />
-        </q-td>
+      <template #cell-actions="cellProps">
+        <q-btn
+          v-if="canWrite"
+          flat
+          round
+          dense
+          size="sm"
+          icon="fa-solid fa-pen"
+          class="text-grey-6"
+          data-test="edit-procedure"
+          @click="editProcedure(cellProps.row)"
+        />
+        <q-btn
+          flat
+          round
+          dense
+          size="sm"
+          icon="fa-solid fa-trash"
+          color="negative"
+          @click="deleteProcedure(cellProps.row)"
+        />
       </template>
     </RegistrationsList>
   </AppLayout>

@@ -239,10 +239,16 @@
     </q-header>
 
     <q-page-container>
+      <!--
+        Por padrão a página cresce com o conteúdo e rola normalmente (tabelas
+        mostram todas as linhas). `fit` prende a página na altura da janela,
+        para telas que rolam por dentro (calendário e agenda semanal).
+      -->
       <q-page
         padding
-        class="flex column overflow-hidden"
-        :style-fn="pageStyleFn"
+        class="flex column"
+        :class="{ 'overflow-hidden': fit }"
+        :style-fn="fit ? fitStyleFn : undefined"
       >
         <slot />
       </q-page>
@@ -268,8 +274,10 @@ const MOBILE_BREAKPOINT = 768;
 const props = withDefaults(
   defineProps<{
     title?: string;
+    /** Prende a página na altura da janela (rolagem dentro dos componentes). */
+    fit?: boolean;
   }>(),
-  { title: "" }
+  { title: "", fit: false }
 );
 
 const route = useRoute();
@@ -296,7 +304,7 @@ watch(
 // Trava a altura da página na área visível (mesma fórmula do default do
 // Quasar, mas com height em vez de minHeight): o scroll nunca é da janela,
 // cada página/componente gerencia seu próprio scroll interno.
-function pageStyleFn(offset: number, height: number) {
+function fitStyleFn(offset: number, height: number) {
   return { height: `${height - offset}px` };
 }
 

@@ -21,29 +21,27 @@
         />
       </template>
 
-      <template #body-cell-actions="cellProps">
-        <q-td :props="cellProps" class="text-right">
-          <q-btn
-            v-if="canWrite"
-            flat
-            round
-            dense
-            size="sm"
-            icon="fa-solid fa-pen"
-            class="text-grey-6"
-            data-test="edit-professional"
-            @click="editProfessional(cellProps.row)"
-          />
-          <q-btn
-            flat
-            round
-            dense
-            size="sm"
-            icon="fa-solid fa-trash"
-            color="negative"
-            @click="deleteProfessional(cellProps.row)"
-          />
-        </q-td>
+      <template #cell-actions="cellProps">
+        <q-btn
+          v-if="canWrite"
+          flat
+          round
+          dense
+          size="sm"
+          icon="fa-solid fa-pen"
+          class="text-grey-6"
+          data-test="edit-professional"
+          @click="editProfessional(cellProps.row)"
+        />
+        <q-btn
+          flat
+          round
+          dense
+          size="sm"
+          icon="fa-solid fa-trash"
+          color="negative"
+          @click="deleteProfessional(cellProps.row)"
+        />
       </template>
     </RegistrationsList>
   </AppLayout>

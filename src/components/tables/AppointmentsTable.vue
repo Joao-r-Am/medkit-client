@@ -1,77 +1,60 @@
 <template>
-  <div class="flex column full-height app-table-frame appointments-table">
+  <div class="flex column app-table-frame appointments-table">
     <AppTable
       ref="tableRef"
-      class="col"
       :rows="appointments"
       :columns="columns"
       :loading="loading"
     >
-      <template #body-cell-patient="cellProps">
-        <q-td :props="cellProps">
-          <p class="app-cell__primary">
-            {{ cellProps.row.patient?.name ?? "-" }}
-          </p>
-          <p class="app-cell__secondary">
-            {{ cellProps.row.patient?.phone ?? "" }}
-          </p>
-        </q-td>
+      <template #cell-patient="cellProps">
+        <p class="app-cell__primary">
+          {{ cellProps.row.patient?.name ?? "-" }}
+        </p>
+        <p class="app-cell__secondary">
+          {{ cellProps.row.patient?.phone ?? "" }}
+        </p>
       </template>
 
-      <template #body-cell-startTime="cellProps">
-        <q-td :props="cellProps" class="text-grey-7">
-          {{ formatDate(cellProps.row.startTime) }}
-        </q-td>
+      <template #cell-startTime="cellProps">
+        {{ formatDate(cellProps.row.startTime) }}
       </template>
 
-      <template #body-cell-time="cellProps">
-        <q-td :props="cellProps" class="text-grey-7">
-          {{ formatTime(cellProps.row.startTime)
-          }}{{
-            cellProps.row.endTime
-              ? ` – ${formatTime(cellProps.row.endTime)}`
-              : ""
-          }}
-        </q-td>
+      <template #cell-time="cellProps">
+        {{ formatTime(cellProps.row.startTime)
+        }}{{
+          cellProps.row.endTime ? ` – ${formatTime(cellProps.row.endTime)}` : ""
+        }}
       </template>
 
-      <template #body-cell-service="cellProps">
-        <q-td :props="cellProps" class="text-grey-7">
-          {{ serviceLabel(cellProps.row) }}
-        </q-td>
+      <template #cell-service="cellProps">
+        {{ serviceLabel(cellProps.row) }}
       </template>
 
-      <template #body-cell-status="cellProps">
-        <q-td :props="cellProps">
-          <span class="app-status" :class="statusClass(cellProps.row.status)">
-            {{ statusLabel(cellProps.row.status) }}
-          </span>
-        </q-td>
+      <template #cell-status="cellProps">
+        <StatusChip :status="cellProps.row.status" />
       </template>
 
-      <template #body-cell-actions="cellProps">
-        <q-td :props="cellProps" class="text-right">
-          <q-btn
-            flat
-            round
-            dense
-            size="sm"
-            icon="fa-regular fa-pen-to-square"
-            class="text-grey-6 app-action"
-            title="Editar"
-            @click="emit('edit', cellProps.row)"
-          />
-          <q-btn
-            flat
-            round
-            dense
-            size="sm"
-            icon="fa-regular fa-trash-can"
-            class="text-grey-6 app-action app-action--danger"
-            title="Excluir"
-            @click="emit('remove', cellProps.row)"
-          />
-        </q-td>
+      <template #cell-actions="cellProps">
+        <q-btn
+          flat
+          round
+          dense
+          size="sm"
+          icon="fa-regular fa-pen-to-square"
+          class="text-grey-6 app-action"
+          title="Editar"
+          @click="emit('edit', cellProps.row)"
+        />
+        <q-btn
+          flat
+          round
+          dense
+          size="sm"
+          icon="fa-regular fa-trash-can"
+          class="text-grey-6 app-action app-action--danger"
+          title="Excluir"
+          @click="emit('remove', cellProps.row)"
+        />
       </template>
     </AppTable>
 
@@ -85,11 +68,8 @@
 import { computed, ref } from "vue";
 import type { QTableColumn } from "quasar";
 import AppTable from "@/components/tables/AppTable.vue";
-import {
-  serviceLabel,
-  statusClass,
-  statusLabel
-} from "@/utils/appointment-utils";
+import { serviceLabel } from "@/utils/appointment-utils";
+import StatusChip from "@/components/ui/StatusChip.vue";
 import { formatDate, formatTime } from "@/utils/date";
 
 defineOptions({ name: "AppointmentsTable" });
@@ -161,15 +141,6 @@ const shownRangeLabel = computed(() => {
   margin: 0;
   font-size: 0.75rem;
   color: #9ca3af;
-}
-
-.app-status {
-  display: inline-block;
-  border-radius: 999px;
-  padding: 2px 8px;
-  font-size: 0.75rem;
-  font-weight: 500;
-  white-space: nowrap;
 }
 
 .app-action:hover {

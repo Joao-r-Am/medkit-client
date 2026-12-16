@@ -64,12 +64,7 @@
                     : ""
                 }}
               </span>
-              <span
-                class="app-status"
-                :class="statusClass(appointment.status ?? '')"
-              >
-                {{ statusLabel(appointment.status ?? "") }}
-              </span>
+              <StatusChip :status="appointment.status ?? ''" />
             </div>
             <p class="day-agenda__card-patient">
               {{ appointment.patient?.name ?? "-" }}
@@ -138,10 +133,9 @@
 import {
   professionalColor,
   readableTextColor,
-  serviceLabel,
-  statusClass,
-  statusLabel
+  serviceLabel
 } from "@/utils/appointment-utils";
+import StatusChip from "@/components/ui/StatusChip.vue";
 import { formatDate, formatTime } from "@/utils/date";
 import type {
   CalendarAppointment,
@@ -265,15 +259,6 @@ function cardStyle(appointment: CalendarAppointment) {
   flex-shrink: 0;
   width: 8px;
   height: 8px;
-  border-radius: 999px;
-}
-
-.app-status {
-  display: inline-block;
-  padding: 2px 8px;
-  font-size: 0.6875rem;
-  font-weight: 500;
-  white-space: nowrap;
   border-radius: 999px;
 }
 

@@ -10,26 +10,127 @@
       v-show="!loading"
       v-model:pagination="pagination"
       class="app-table"
+      :class="{ 'app-table--cards': compact }"
       flat
+      :grid="compact"
+      :hide-header="compact"
       :rows="rows"
       :columns="columns"
       row-key="id"
-      :rows-per-page-options="[10, 25, 50]"
+      :rows-per-page-options="ROWS_PER_PAGE"
+      :no-data-label="noDataLabel"
       binary-state-sort
     >
-      <template #header="cellProps">
-        <q-tr :props="cellProps" class="app-table__header">
+      <template #header="headerProps">
+        <q-tr :props="headerProps" class="app-table__header">
           <q-th
-            v-for="col in cellProps.cols"
+            v-for="col in headerProps.cols"
             :key="col.name"
-            :props="cellProps"
+            :props="headerProps"
           >
             {{ col.label }}
           </q-th>
         </q-tr>
       </template>
 
-      <template v-for="(_, name) in $slots" :key="name" #[name]="slotProps">
+      <!--
+        Célula genérica: usa o slot `cell-<coluna>` da página quando existe.
+        O mesmo slot alimenta o cartão do modo compacto, então a página
+        escreve o conteúdo da célula uma vez só. Slots `body-cell-<coluna>`
+        da página continuam valendo (passam direto ao q-table).
+      -->
+      <template #body-cell="cellProps">
+        <q-td :props="cellProps">
+          <slot :name="`cell-${cellProps.col.name}`" v-bind="cellProps">
+            {{ cellProps.value }}
+          </slot>
+        </q-td>
+      </template>
+
+      <template v-if="!$slots.item" #item="itemProps">
+        <div class="app-table-card">
+          <div class="app-table-card__title">
+            <slot
+              :name="`cell-${titleColumn(itemProps.cols).name}`"
+              v-bind="cellScope(itemProps, titleColumn(itemProps.cols))"
+            >
+              {{ titleColumn(itemProps.cols).value }}
+            </slot>
+          </div>
+
+          <dl class="app-table-card__fields">
+            <template
+              v-for="col in detailColumns(itemProps.cols)"
+              :key="col.name"
+            >
+              <dt>{{ col.label }}</dt>
+              <dd>
+                <slot
+                  :name="`cell-${col.name}`"
+                  v-bind="cellScope(itemProps, col)"
+                >
+                  {{ col.value }}
+                </slot>
+              </dd>
+            </template>
+          </dl>
+
+          <div
+            v-if="actionsColumn(itemProps.cols)"
+            class="app-table-card__actions"
+          >
+            <slot
+              name="cell-actions"
+              v-bind="cellScope(itemProps, actionsColumn(itemProps.cols)!)"
+            />
+          </div>
+        </div>
+      </template>
+
+      <template #bottom="bottomProps">
+        <div class="app-table__bottom">
+          <span class="app-table__range">
+            Mostrando
+            <strong class="mk-num">{{ rangeLabel }}</strong>
+          </span>
+
+          <label class="app-table__per-page">
+            Linhas por página
+            <q-select
+              v-model="rowsPerPage"
+              :options="ROWS_PER_PAGE"
+              outlined
+              dense
+              options-dense
+              aria-label="Linhas por página"
+              class="app-table__per-page-select"
+            />
+          </label>
+
+          <span class="app-table__pager">
+            <q-btn
+              class="mk-icon-btn"
+              icon="sym_o_chevron_left"
+              aria-label="Página anterior"
+              :disable="bottomProps.isFirstPage"
+              @click="bottomProps.prevPage"
+            />
+            <q-btn
+              class="mk-icon-btn"
+              icon="sym_o_chevron_right"
+              aria-label="Próxima página"
+              :disable="bottomProps.isLastPage"
+              @click="bottomProps.nextPage"
+            />
+          </span>
+        </div>
+      </template>
+
+      <template
+        v-for="name in passthroughSlots"
+        :key="name"
+        #[name]="slotProps"
+      >
         <slot :name="name" v-bind="slotProps ?? {}" />
       </template>
     </q-table>
@@ -37,9 +138,10 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref, watch } from "vue";
+import { computed, onMounted, onUnmounted, ref, useSlots, watch } from "vue";
 import type { QTableColumn } from "quasar";
 import AppSkeletonTable from "@/components/feedback/AppSkeletonTable.vue";
+import { useCompact } from "@/composables/useCompact";
 import { subscribe } from "@/services/clinic-lifecycle";
 
 type TablePagination = {
@@ -49,7 +151,42 @@ type TablePagination = {
   rowsPerPage: number;
 };
 
+/** Coluna como o q-table entrega nos slots de item (com o valor calculado). */
+type ItemColumn = QTableColumn & { value: unknown };
+
+type ItemScope = {
+  row: Record<string, unknown>;
+  rowIndex: number;
+  key: unknown;
+  cols: ItemColumn[];
+};
+
+/**
+ * Escopo dos slots `cell-<coluna>`. A linha é `any` de propósito: cada página
+ * tipa os próprios dados, e o q-table também entrega `row: any` nos slots.
+ */
+type CellScope = {
+  // oxlint-disable-next-line no-explicit-any
+  row: any;
+  col: QTableColumn;
+  // oxlint-disable-next-line no-explicit-any
+  value: any;
+  rowIndex: number;
+  key: unknown;
+};
+
 defineOptions({ name: "AppTable" });
+
+defineSlots<
+  {
+    [name: `cell-${string}`]: (scope: CellScope) => unknown;
+  } & {
+    // oxlint-disable-next-line no-explicit-any
+    [name: string]: ((scope: any) => unknown) | undefined;
+  }
+>();
+
+const ROWS_PER_PAGE = [10, 25, 50];
 
 const props = withDefaults(
   defineProps<{
@@ -57,8 +194,21 @@ const props = withDefaults(
     columns: QTableColumn[];
     /** Mostra o skeleton no lugar da tabela enquanto o dado carrega. */
     loading?: boolean;
+    noDataLabel?: string;
   }>(),
-  { loading: false }
+  { loading: false, noDataLabel: "Nenhum registro encontrado." }
+);
+
+const slots = useSlots();
+const compact = useCompact();
+
+/** Slots tratados aqui dentro não são repassados ao q-table. */
+const OWN_SLOTS = new Set(["header", "body-cell", "bottom"]);
+
+const passthroughSlots = computed(() =>
+  Object.keys(slots).filter(
+    name => !OWN_SLOTS.has(name) && !name.startsWith("cell-")
+  )
 );
 
 function initialPagination(): TablePagination {
@@ -66,6 +216,45 @@ function initialPagination(): TablePagination {
 }
 
 const pagination = ref<TablePagination>(initialPagination());
+
+const rowsPerPage = computed({
+  get: () => pagination.value.rowsPerPage,
+  set: value => {
+    pagination.value = { ...pagination.value, rowsPerPage: value, page: 1 };
+  }
+});
+
+const rangeLabel = computed(() => {
+  const total = props.rows.length;
+  if (total === 0) return "0 de 0";
+  const { page, rowsPerPage: perPage } = pagination.value;
+  const first = (page - 1) * perPage + 1;
+  const last = Math.min(page * perPage, total);
+  return `${first}–${last} de ${total}`;
+});
+
+function titleColumn(cols: ItemColumn[]): ItemColumn {
+  return cols[0]!;
+}
+
+function actionsColumn(cols: ItemColumn[]): ItemColumn | undefined {
+  return cols.find(col => col.name === "actions");
+}
+
+function detailColumns(cols: ItemColumn[]): ItemColumn[] {
+  return cols.slice(1).filter(col => col.name !== "actions");
+}
+
+/** Mesmo formato de escopo do slot de célula (`row`, `col`, `value`). */
+function cellScope(item: ItemScope, col: ItemColumn) {
+  return {
+    row: item.row,
+    rowIndex: item.rowIndex,
+    key: item.key,
+    col,
+    value: col.value
+  };
+}
 
 watch(
   () => props.rows,
@@ -96,82 +285,200 @@ defineExpose({
 // skeleton/tabela; `flex: 1` espelha o utilitário `.col` do Quasar.
 .app-table-swap {
   display: flex;
-  flex: 1;
   flex-direction: column;
-  min-height: 0;
+  width: 100%;
+  min-width: 0;
 }
 
+// A tabela cresce com as linhas (quem rola é a página) e cabe na largura:
+// as células quebram o texto em vez de empurrar colunas para fora.
 .app-table {
   margin: 0 !important;
-  display: flex;
-  flex-direction: column;
-  height: 100%;
+  width: 100%;
   overflow: hidden;
-  border-radius: 8px;
-  box-shadow: 0 2px 8px rgba(42, 26, 26, 0.06);
+  border: 1px solid #ede3d2;
+  border-radius: 18px;
+  background: #fff;
 
-  // Apenas o corpo da tabela rola; header e paginador ficam fixos
+  // Rede de segurança: só rola na horizontal se algo não puder quebrar
   :deep(.q-table__middle) {
-    flex: 1;
-    min-height: 0;
-    overflow: auto;
+    overflow-x: auto;
+    overflow-y: visible;
   }
 
-  :deep(thead th) {
-    position: sticky;
-    top: 0;
-    z-index: 1;
+  :deep(.q-table) {
+    width: 100%;
+  }
+
+  :deep(.q-table th),
+  :deep(.q-table td) {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  // Ações ficam lado a lado, sem quebrar os botões
+  :deep(td.q-table--col-auto-width),
+  :deep(td:has(> .mk-icon-btn)) {
+    white-space: nowrap;
   }
 
   :deep(.app-table__header) th {
-    background: var(--app-dark);
-    color: #fff;
-    font-weight: 500;
-    font-size: 0.8125rem;
-    padding: 10px 12px;
+    padding: 12px 16px;
+    background: #f9f3e8;
+    border-bottom: 1px solid #ede3d2;
+    color: var(--mk-muted);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
   }
 
   :deep(tbody td) {
-    padding: 16px 12px;
-    font-size: 0.8125rem;
-    color: #1f1f1f;
+    padding: 14px 16px;
+    height: auto;
+    font-size: 14px;
+    color: var(--mk-graphite);
+    border-bottom: 1px solid #f3ecde;
+    vertical-align: middle;
   }
 
-  :deep(tbody tr) {
+  :deep(tbody tr:last-child td) {
+    border-bottom: 0;
+  }
+
+  :deep(tbody tr:hover > td) {
+    background: #fcf8f1;
+  }
+
+  :deep(.q-table__bottom) {
+    padding: 0;
+    min-height: 0;
+    border-top: 1px solid #ede3d2;
+  }
+
+  :deep(.q-table__bottom--nodata) {
+    padding: 24px 20px;
+    color: var(--mk-muted);
+    font-size: 14px;
+  }
+
+  // Modo cartão (< 900px): sem moldura externa, cada linha vira um cartão
+  &--cards {
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+
+    :deep(.q-table__grid-content) {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    :deep(.q-table__bottom) {
+      margin-top: 12px;
+      border: 1px solid #ede3d2;
+      border-radius: var(--mk-radius-md);
+      overflow: hidden;
+    }
+  }
+}
+
+.app-table__bottom {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 14px 20px;
+  background: #faf5ec;
+  font-size: 14px;
+  color: var(--mk-graphite);
+
+  strong {
+    font-weight: 600;
+    color: var(--mk-ink);
+  }
+}
+
+.app-table__per-page {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.app-table__per-page-select {
+  width: 76px;
+
+  :deep(.q-field__control) {
+    min-height: 36px;
+    height: 36px;
     background: #fff;
   }
 
-  :deep(tbody tr:hover) {
-    background: var(--app-soft);
+  :deep(.q-field__native),
+  :deep(.q-field__append) {
+    min-height: 36px;
+    height: 36px;
+  }
+}
+
+.app-table__pager {
+  display: flex;
+  gap: 6px;
+}
+
+.app-table-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid #ede3d2;
+  border-radius: var(--mk-radius-md);
+  background: #fff;
+}
+
+.app-table-card__title {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--mk-ink);
+  min-width: 0;
+}
+
+.app-table-card__fields {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 14px;
+  margin: 0;
+  font-size: 14px;
+
+  dt {
+    color: var(--mk-muted);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    align-self: center;
   }
 
-  // Paginador no padrão escuro do projeto
-  :deep(.q-table__bottom) {
-    background: linear-gradient(
-      180deg,
-      rgba(42, 26, 26, 0.85),
-      rgba(55, 35, 35, 0.85)
-    );
-    color: rgba(255, 255, 255, 0.7);
-    min-height: 40px;
-    padding: 4px 8px;
-    font-size: 0.75rem;
+  dd {
+    margin: 0;
+    color: var(--mk-graphite);
+    min-width: 0;
+  }
+}
 
-    .q-btn {
-      color: rgba(255, 255, 255, 0.7);
-      min-width: 28px;
-      border-radius: 6px;
+.app-table-card__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
 
-      &:hover,
-      &.disabled {
-        background: rgba(255, 255, 255, 0.12);
-        color: #fff;
-      }
-    }
-
-    .q-table__control {
-      color: rgba(255, 255, 255, 0.7);
-    }
+  // Alvo de 44px no toque
+  :deep(.mk-icon-btn) {
+    width: 44px;
+    height: 44px;
+    min-height: 44px;
+    border-radius: 10px;
   }
 }
 </style>

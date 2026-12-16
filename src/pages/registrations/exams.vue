@@ -20,46 +20,42 @@
         />
       </template>
 
-      <template #body-cell-tags="cellProps">
-        <q-td :props="cellProps">
-          <q-badge
-            v-for="tag in cellProps.row.tags ?? []"
-            :key="tag"
-            :label="tag"
-            outline
-            color="grey-7"
-            class="q-mr-xs"
-          />
-          {{
-            Array.isArray(cellProps.row.tags) && cellProps.row.tags.length
-              ? ""
-              : "-"
-          }}
-        </q-td>
+      <template #cell-tags="cellProps">
+        <q-badge
+          v-for="tag in cellProps.row.tags ?? []"
+          :key="tag"
+          :label="tag"
+          outline
+          color="grey-7"
+          class="q-mr-xs"
+        />
+        {{
+          Array.isArray(cellProps.row.tags) && cellProps.row.tags.length
+            ? ""
+            : "-"
+        }}
       </template>
 
-      <template #body-cell-actions="cellProps">
-        <q-td :props="cellProps" class="text-right">
-          <q-btn
-            flat
-            round
-            dense
-            size="sm"
-            icon="fa-solid fa-pen"
-            class="text-grey-6"
-            data-test="edit-exam"
-            @click="editExam(cellProps.row)"
-          />
-          <q-btn
-            flat
-            round
-            dense
-            size="sm"
-            icon="fa-solid fa-trash"
-            color="negative"
-            @click="deleteExam(cellProps.row)"
-          />
-        </q-td>
+      <template #cell-actions="cellProps">
+        <q-btn
+          flat
+          round
+          dense
+          size="sm"
+          icon="fa-solid fa-pen"
+          class="text-grey-6"
+          data-test="edit-exam"
+          @click="editExam(cellProps.row)"
+        />
+        <q-btn
+          flat
+          round
+          dense
+          size="sm"
+          icon="fa-solid fa-trash"
+          color="negative"
+          @click="deleteExam(cellProps.row)"
+        />
       </template>
     </RegistrationsList>
   </AppLayout>

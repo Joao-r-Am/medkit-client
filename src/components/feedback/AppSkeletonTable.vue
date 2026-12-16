@@ -6,7 +6,7 @@
         :key="col.name"
         class="app-skeleton-table__cell"
       >
-        <q-skeleton dark type="text" width="70%" height="11px" />
+        <q-skeleton type="text" width="70%" height="11px" />
       </div>
     </div>
 
@@ -38,8 +38,8 @@ withDefaults(
 );
 
 /*
- * Espelha o visual da AppTable: header escuro (var(--app-dark)) + linhas na
- * moldura branca, com as mesmas constantes de raio/sombra. As larguras das
+ * Espelha o visual da AppTable: header areia + linhas na moldura branca
+ * com borda de linha, com o mesmo raio. As larguras das
  * células vêm de um ciclo fixo — nada de aleatoriedade, para o mesmo estado
  * montar sempre igual entre renders.
  */
@@ -59,15 +59,16 @@ function cellWidth(row: number, column: number) {
   min-height: 0;
   overflow: hidden;
   background: #fff;
-  border-radius: 8px;
-  box-shadow: 0 1px 2px rgba(42, 26, 26, 0.06);
+  border: 1px solid #ede3d2;
+  border-radius: 18px;
 }
 
 .app-skeleton-table__header {
   display: flex;
   gap: 12px;
-  padding: 10px 12px;
-  background: var(--app-dark);
+  padding: 14px 16px;
+  background: #f9f3e8;
+  border-bottom: 1px solid #ede3d2;
 }
 
 .app-skeleton-table__body {
@@ -82,8 +83,8 @@ function cellWidth(row: number, column: number) {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 12px;
-  border-bottom: 1px solid #f5f5f5;
+  padding: 18px 16px;
+  border-bottom: 1px solid #f3ecde;
 }
 
 .app-skeleton-table__cell {

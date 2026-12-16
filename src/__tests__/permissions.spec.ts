@@ -42,12 +42,12 @@ vi.mock("@/services/queries", () => ({
 const AppLayoutStub = { template: "<div><slot /></div>", props: ["title"] };
 
 const AppTableStub = {
-  template: `<div><slot name="body-cell-actions" :props="{ row: { id: 'r1', name: 'Item' } }" /></div>`,
+  template: `<div><slot name="cell-actions" :row="{ id: 'r1', name: 'Item' }" /></div>`,
   props: ["rows", "columns", "loading"]
 };
 
 const RegistrationsListStub = {
-  template: `<div><slot name="header-actions" /><slot name="body-cell-actions" :props="{ row: { id: 'r1', name: 'Item' } }" /></div>`,
+  template: `<div><slot name="header-actions" /><slot name="cell-actions" :row="{ id: 'r1', name: 'Item' }" /></div>`,
   props: ["title", "icon", "columns", "emptyMessage", "fetchData"]
 };
 

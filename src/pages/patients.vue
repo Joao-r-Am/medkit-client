@@ -1,6 +1,6 @@
 <template>
   <AppLayout title="Pacientes">
-    <div class="app-page-content col flex column">
+    <div class="app-page-content flex column">
       <div class="row items-center justify-between q-mb-md q-gutter-y-sm">
         <div></div>
         <q-btn
@@ -24,7 +24,7 @@
 
       <AppTable
         v-else
-        class="col app-table-frame"
+        class="app-table-frame"
         :loading="state.isLoading"
         :rows="state.patients"
         :columns="patientColumns"
@@ -35,46 +35,39 @@
           rowsPerPage: 50
         }"
       >
-        <template #body-cell-birthDate="cellProps">
-          <q-td :props="cellProps">
-            {{ formatDate(cellProps.row.birthDate) }}
-          </q-td>
+        <template #cell-birthDate="cellProps">
+          {{ formatDate(cellProps.row.birthDate) }}
         </template>
 
-        <template #body-cell-observations="cellProps">
-          <q-td :props="cellProps">
-            {{
-              cellProps.row.observations &&
-              cellProps.row.observations.length > 40
-                ? `${cellProps.row.observations.slice(0, 40)}...`
-                : (cellProps.row.observations ?? "-")
-            }}
-          </q-td>
+        <template #cell-observations="cellProps">
+          {{
+            cellProps.row.observations && cellProps.row.observations.length > 40
+              ? `${cellProps.row.observations.slice(0, 40)}...`
+              : (cellProps.row.observations ?? "-")
+          }}
         </template>
 
-        <template #body-cell-actions="cellProps">
-          <q-td :props="cellProps" class="text-right">
-            <q-btn
-              v-if="canWrite"
-              flat
-              round
-              dense
-              size="sm"
-              icon="fa-solid fa-eye"
-              class="text-grey-6 app-action"
-              data-test="edit-patient"
-              @click="viewPatient(cellProps.row)"
-            />
-            <q-btn
-              flat
-              round
-              dense
-              size="sm"
-              icon="fa-solid fa-trash"
-              color="negative"
-              @click="deletePatient(cellProps.row)"
-            />
-          </q-td>
+        <template #cell-actions="cellProps">
+          <q-btn
+            v-if="canWrite"
+            flat
+            round
+            dense
+            size="sm"
+            icon="fa-solid fa-eye"
+            class="text-grey-6 app-action"
+            data-test="edit-patient"
+            @click="viewPatient(cellProps.row)"
+          />
+          <q-btn
+            flat
+            round
+            dense
+            size="sm"
+            icon="fa-solid fa-trash"
+            color="negative"
+            @click="deletePatient(cellProps.row)"
+          />
         </template>
       </AppTable>
     </div>

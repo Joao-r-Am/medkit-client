@@ -150,11 +150,13 @@ body {
   }
 }
 
-// Botão-ícone 44×44 com borda (editar/excluir nas tabelas)
+// Botão-ícone com borda (editar/excluir): 36px na tabela, 44px nos cartões
 .q-btn.mk-icon-btn {
-  width: 44px;
-  height: 44px;
-  min-height: 44px;
+  width: 36px;
+  height: 36px;
+  min-height: 36px;
+  padding: 0;
+  border-radius: 9px;
   background: #fff;
   color: var(--mk-graphite);
   &:before {
@@ -162,6 +164,32 @@ body {
   }
   &.mk-icon-btn--danger {
     color: var(--mk-tile);
+  }
+  &.mk-icon-btn--lg {
+    width: 44px;
+    height: 44px;
+    min-height: 44px;
+    border-radius: 10px;
+  }
+}
+
+// Pill neutra (especialidade, tipo de exame)
+.mk-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: #f1e9da;
+  color: #4a3b33;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+
+  &--sage {
+    background: var(--mk-sage-soft);
+    color: #2e4f38;
   }
 }
 
@@ -275,13 +303,12 @@ body {
 // Coluna de conteúdo das páginas. O `width: 100%` é obrigatório: dentro do
 // `q-page` (flex column) o `margin: 0 auto` cancela o `align-items: stretch`
 // e, sem largura definida, a coluna encolheria até o conteúdo.
+// As páginas usam a largura toda da área de conteúdo (sem teto).
 .app-page-content {
   width: 100%;
-  max-width: 80rem;
   margin: 0 auto;
 
-  // Variante sem teto: páginas com grades de calendário/agenda ocupam 100% da
-  // largura disponível, em vez do limite padrão de 80rem
+  // Mantida por compatibilidade: hoje toda página já é larga
   &--wide {
     max-width: none;
   }
@@ -313,30 +340,12 @@ body {
 // Tabelas
 // ============================================================
 
-// Largura padronizada das tabelas: 75% da área de conteúdo (a sidebar e o
-// padding da página já ficam de fora, por isso não é 75vw) e centralizada.
-// Abaixo de 768px ocupa 100% — mesmo corte do MOBILE_BREAKPOINT do
-// AppLayout: 75% de uma tela de 375px daria 281px e só geraria scroll
-// horizontal. Aplicada onde cada tabela vive (AppTable nas páginas e no
-// AppointmentsTable, no painel dos Cadastros para o card encolher junto).
-.app-table-frame {
-  width: 75%;
-  margin-left: auto;
-  margin-right: auto;
-
-  @media (max-width: 767px) {
-    width: 100%;
-  }
-
-  // Mesmo motivo de `.app-page-content.col`: o `width: auto` do
-  // `.flex > .col` do Quasar tem especificidade 0,2,0 e vence esta regra.
-  &.col {
-    width: 75%;
-
-    @media (max-width: 767px) {
-      width: 100%;
-    }
-  }
+// As tabelas ocupam a largura toda da área de conteúdo e crescem com as
+// linhas (a página rola, não a tabela). O `.col` do Quasar define
+// `width: auto` com especificidade 0,2,0, por isso o seletor composto.
+.app-table-frame,
+.app-table-frame.col {
+  width: 100%;
 }
 
 // ============================================================
@@ -445,4 +454,11 @@ body {
 
 .w-100 {
   width: 100%;
+}
+
+// Grade de formulário: dois campos por linha, um só quando não cabe
+.mk-form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+  gap: 16px;
 }
