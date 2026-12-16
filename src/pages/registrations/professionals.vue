@@ -10,11 +10,13 @@
     >
       <template #header-actions>
         <q-btn
+          v-if="canWrite"
           unelevated
           no-caps
           icon="fa-solid fa-plus"
           label="Novo Profissional"
           class="app-btn-primary"
+          data-test="create-professional"
           @click="createProfessional()"
         />
       </template>
@@ -22,12 +24,14 @@
       <template #body-cell-actions="cellProps">
         <q-td :props="cellProps" class="text-right">
           <q-btn
+            v-if="canWrite"
             flat
             round
             dense
             size="sm"
             icon="fa-solid fa-pen"
             class="text-grey-6"
+            data-test="edit-professional"
             @click="editProfessional(cellProps.row)"
           />
           <q-btn
@@ -46,7 +50,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from "vue";
+import { computed, ref } from "vue";
 import { useQuasar } from "quasar";
 import type { QTableColumn } from "quasar";
 import AppLayout from "@/components/layout/AppLayout.vue";
@@ -55,11 +59,14 @@ import ModalProfessionalEdit from "@/components/modals/ModalProfessionalEdit.vue
 import { confirmDelete } from "@/utils/confirm";
 import services from "@/services";
 import { invalidate, loadProfessionals } from "@/services/queries";
+import { useClinicStore } from "@/stores/clinic";
 import toasty from "@/utils/toast";
 
 defineOptions({ name: "RegistrationsProfessionalsPage" });
 
 const $q = useQuasar();
+const clinicStore = useClinicStore();
+const canWrite = computed(() => clinicStore.can("professionals.write"));
 
 const registrationsList = ref<InstanceType<typeof RegistrationsList> | null>(
   null

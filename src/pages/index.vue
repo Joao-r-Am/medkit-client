@@ -99,7 +99,7 @@ import { computed, onMounted, ref } from "vue";
 import AppLayout from "@/components/layout/AppLayout.vue";
 import AppSkeletonCards from "@/components/feedback/AppSkeletonCards.vue";
 import type { IAppointment, IPatient } from "@/interfaces/models";
-import { loadDashboard } from "@/services/queries";
+import { isStaleError, loadDashboard } from "@/services/queries";
 import { useNavigate } from "@/utils/navigate";
 import toasty from "@/utils/toast";
 
@@ -136,6 +136,7 @@ async function loadData() {
     patients.value = data.patients as unknown as IPatient[];
     appointments.value = data.appointments as unknown as IAppointment[];
   } catch (error) {
+    if (isStaleError(error)) return;
     toasty.errorToasty({ title: "Erro ao carregar dados" }, error);
   } finally {
     isLoading.value = false;

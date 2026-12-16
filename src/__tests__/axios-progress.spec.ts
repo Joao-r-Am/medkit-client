@@ -168,4 +168,38 @@ describe("boot/axios — ponte entre o axios e a barra global", () => {
       )
     ).toHaveLength(0);
   });
+
+  it("401 sem Pinia limpa cache e contexto sem quebrar o boot", async () => {
+    const { httpClient } = await boot();
+    localStorage.setItem("token", "antigo");
+    localStorage.setItem(
+      "clinic",
+      JSON.stringify({ membership_id: "m1", clinic_id: "A", permissions: [] })
+    );
+
+    const { cached } = await import("@/services/queries");
+    const lifecycle = await import("@/services/clinic-lifecycle");
+    const cleanup = vi.fn();
+    lifecycle.subscribe(cleanup);
+
+    const fetcher = vi.fn().mockResolvedValue("dado da A");
+    await cached("boot:401", fetcher);
+
+    httpClient.defaults.adapter = (() =>
+      Promise.reject({
+        response: { status: 401, data: {} },
+        config: { headers: {} }
+      })) as never;
+
+    await expect(httpClient.get("/protegido")).rejects.toBeDefined();
+    await vi.waitFor(() => expect(cleanup).toHaveBeenCalled());
+
+    expect(localStorage.getItem("token")).toBeNull();
+    expect(localStorage.getItem("clinic")).toBeNull();
+    const { getActivePinia } = await import("pinia");
+    expect(getActivePinia()).toBeUndefined();
+
+    await cached("boot:401", fetcher);
+    expect(fetcher).toHaveBeenCalledTimes(2);
+  });
 });

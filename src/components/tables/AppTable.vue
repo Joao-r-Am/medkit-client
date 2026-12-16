@@ -37,9 +37,10 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch } from "vue";
+import { onMounted, onUnmounted, ref, watch } from "vue";
 import type { QTableColumn } from "quasar";
 import AppSkeletonTable from "@/components/feedback/AppSkeletonTable.vue";
+import { subscribe } from "@/services/clinic-lifecycle";
 
 type TablePagination = {
   sortBy: string | null;
@@ -60,12 +61,11 @@ const props = withDefaults(
   { loading: false }
 );
 
-const pagination = ref<TablePagination>({
-  sortBy: null,
-  descending: false,
-  page: 1,
-  rowsPerPage: 10
-});
+function initialPagination(): TablePagination {
+  return { sortBy: null, descending: false, page: 1, rowsPerPage: 10 };
+}
+
+const pagination = ref<TablePagination>(initialPagination());
 
 watch(
   () => props.rows,
@@ -73,6 +73,18 @@ watch(
     pagination.value = { ...pagination.value, page: 1 };
   }
 );
+
+let unsubscribe: (() => void) | null = null;
+
+onMounted(() => {
+  unsubscribe = subscribe(() => {
+    pagination.value = initialPagination();
+  });
+});
+
+onUnmounted(() => {
+  unsubscribe?.();
+});
 
 defineExpose({
   pagination

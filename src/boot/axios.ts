@@ -83,6 +83,12 @@ export default defineBoot(({ router }) => {
         window.localStorage.removeItem("token");
         window.localStorage.removeItem("user");
         window.localStorage.removeItem("clinic");
+        // Import dinâmico: o boot roda antes do Pinia em produção e em testes
+        // que não o instalam. O módulo limpa o cache e avisa as telas; a
+        // store registra nela própria como limpar o contexto em memória.
+        void import("@/services/clinic-lifecycle").then(({ notify }) => {
+          notify({ clearContext: true });
+        });
         const userStore = useUserStore();
         userStore.cleanCurrentUser();
         if (!isRedirecting) {

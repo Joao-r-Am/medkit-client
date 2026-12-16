@@ -158,7 +158,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from "vue";
+import { computed, onMounted, onUnmounted, reactive, ref } from "vue";
 import { useQuasar } from "quasar";
 import AppLayout from "@/components/layout/AppLayout.vue";
 import AppointmentsTable from "@/components/tables/AppointmentsTable.vue";
@@ -178,9 +178,11 @@ import { confirmDelete } from "@/utils/confirm";
 import { getWeekRange } from "@/utils/date";
 import type { WeekRange } from "@/utils/date";
 import services from "@/services";
+import { subscribe } from "@/services/clinic-lifecycle";
 import {
   defaultAppointmentFilters,
   invalidate,
+  isStaleError,
   loadAppointmentsPage,
   loadCalendarData,
   loadProfessionalOptions,
@@ -344,7 +346,10 @@ async function fetchCalendarData() {
  */
 function onWeekChange(range: WeekRange) {
   weeklyRange.value = range;
-  void fetchWeeklyData(range).catch(() => toasty.errorToasty(WEEK_ERROR));
+  void fetchWeeklyData(range).catch(error => {
+    if (isStaleError(error)) return;
+    toasty.errorToasty(WEEK_ERROR, error);
+  });
 }
 
 async function fetchWeeklyData(range: WeekRange) {
@@ -387,7 +392,8 @@ async function fetchAppointments() {
       fetchWeeklyData(weeklyRange.value),
       loadSupportData()
     ]);
-  } catch {
+  } catch (error) {
+    if (isStaleError(error)) return;
     hasError.value = true;
   } finally {
     loadingTabs.tabela = false;
@@ -412,10 +418,18 @@ function applyFilters() {
   refetchAll();
 }
 
-function resetFilters() {
+/** Estado local da página: na troca de clínica nada do tenant anterior fica. */
+function resetLocalState() {
   selectedProfessionalIds.value = [];
   const { dateFrom, dateTo } = defaultAppointmentFilters();
   dateRange.value = { from: dateFrom, to: dateTo };
+  weeklyRange.value = getWeekRange();
+  activeTab.value = "tabela";
+  hasError.value = false;
+}
+
+function resetFilters() {
+  resetLocalState();
   refetchAll();
 }
 
@@ -456,17 +470,23 @@ async function switchTab(next: Tab) {
   try {
     await TAB_LOADERS[next]();
   } catch (error) {
+    if (isStaleError(error)) return;
     toasty.errorToasty(TAB_ERROR, error);
   } finally {
     loadingTabs[next] = false;
   }
 }
 
-onMounted(() => {
-  const { dateFrom, dateTo } = defaultAppointmentFilters();
-  dateRange.value = { from: dateFrom, to: dateTo };
+let unsubscribe: (() => void) | null = null;
 
+onMounted(() => {
+  unsubscribe = subscribe(resetLocalState);
+  resetLocalState();
   void fetchAppointments();
+});
+
+onUnmounted(() => {
+  unsubscribe?.();
 });
 </script>
 

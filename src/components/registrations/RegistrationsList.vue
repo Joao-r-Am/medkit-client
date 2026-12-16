@@ -54,6 +54,7 @@
 import { onMounted, ref } from "vue";
 import type { QTableColumn } from "quasar";
 import AppTable from "@/components/tables/AppTable.vue";
+import { isStaleError } from "@/services/queries";
 
 defineOptions({ name: "RegistrationsList" });
 
@@ -79,7 +80,8 @@ async function reload() {
   try {
     const data = await props.fetchData({ page: 1, limit: 100 });
     items.value = data ?? [];
-  } catch {
+  } catch (error) {
+    if (isStaleError(error)) return;
     hasError.value = true;
   } finally {
     isLoading.value = false;
