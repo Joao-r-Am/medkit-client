@@ -1,31 +1,189 @@
 // app global css
-@import "./fonts";
+// Fontes (Plus Jakarta Sans e Fraunces) são self-hosted via @fontsource,
+// importadas em src/boot/fonts.ts — a CSP (`style-src 'self'`) bloqueia o
+// Google Fonts.
 
-// Paleta da identidade visual (equivalente ao @theme do Tailwind do medkit-cli)
+// ============================================================
+// Tokens da identidade visual (redesign "MedKit — Fundamentos visuais").
+// Creme quente de consultório, verde-salva para ações e âmbar só onde
+// precisa chamar atenção. As cores de marca do Quasar (primary etc.) ficam
+// em quasar.config.ts e quasar.variables.scss.
+// ============================================================
 :root {
-  --app-dark: #2a1a1a;
-  --app-green: #4e6e5d;
-  --app-brown: #562c2c;
-  --app-muted: #6b665f;
-  --app-soft: #fbf2e3;
-  --app-border: #e7e5e4;
-  --app-warm: #b8942e;
+  --mk-ivory: #fcf8f1; // marfim · fundo
+  --mk-sand: #f6efe2; // areia · blocos
+  --mk-line: #e7decc; // linha · bordas
+  --mk-field: #cfc2ac; // borda de campo
+  --mk-shell: #1e1713; // casca · menu lateral
+  --mk-shell-active: #33281f;
+  --mk-shell-text: #c9bcae;
+  --mk-ink: #221a15; // tinta · títulos
+  --mk-graphite: #5b4c43; // grafite · texto
+  --mk-muted: #6f6056; // rótulos e apoio
+  --mk-sage: #3b6246; // salva · ação principal
+  --mk-sage-dark: #30503a;
+  --mk-sage-soft: #e4ede4; // salva clara · status
+  --mk-amber: #8a6516; // âmbar · atenção
+  --mk-amber-dot: #d9a441;
+  --mk-amber-soft: #f8edd6;
+  --mk-tile: #a33b28; // telha · destrutivo
+  --mk-tile-text: #8e3322;
+  --mk-tile-soft: #fbf1ee;
+  --mk-tile-line: #e3bdb2;
+
+  --mk-radius-sm: 10px;
+  --mk-radius-md: 14px;
+  --mk-radius-lg: 20px;
+  --mk-shadow-float:
+    0 1px 2px rgba(34, 26, 21, 0.06), 0 10px 24px rgba(34, 26, 21, 0.07);
+
+  --mk-font-sans: "Plus Jakarta Sans Variable", system-ui, sans-serif;
+  --mk-font-serif: "Fraunces Variable", Georgia, serif;
+
+  // Aliases da paleta anterior — telas ainda não migradas continuam usando
+  // estes nomes. Remover na fase de limpeza do redesign.
+  --app-dark: var(--mk-ink);
+  --app-green: var(--mk-sage);
+  --app-brown: var(--mk-tile-text);
+  --app-muted: var(--mk-muted);
+  --app-soft: var(--mk-sand);
+  --app-border: var(--mk-line);
+  --app-warm: var(--mk-amber);
 }
 
 body {
-  font-family: "IBM Plex Sans", "Segoe UI", sans-serif;
-  color: #1f1f1f;
-  background:
-    radial-gradient(
-      circle at top left,
-      rgba(245, 223, 187, 0.22),
-      transparent 20%
-    ),
-    linear-gradient(180deg, #fffdfa 0%, #ffffff 48%, #f7f4ef 100%);
+  font-family: var(--mk-font-sans);
+  color: var(--mk-ink);
+  background: var(--mk-ivory);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+// Títulos de destaque (landing, entrada, saudação da Home)
+.mk-serif {
+  font-family: var(--mk-font-serif);
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+
+// Rótulo de seção: Jakarta 700 · 12 · caixa alta
+.mk-eyebrow {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--mk-muted);
+}
+
+.mk-num {
+  font-variant-numeric: tabular-nums;
+}
+
+.text-ink {
+  color: var(--mk-ink) !important;
+}
+.text-graphite {
+  color: var(--mk-graphite) !important;
+}
+.text-muted {
+  color: var(--mk-muted) !important;
+}
+.bg-ivory {
+  background: var(--mk-ivory) !important;
+}
+.bg-sand {
+  background: var(--mk-sand) !important;
+}
+
+// Superfície padrão: branca, separada por linha (sem sombra)
+.mk-surface {
+  background: #fff;
+  border: 1px solid var(--mk-line);
+  border-radius: var(--mk-radius-md);
+}
+
+// Superfície flutuante (cartão do dia, menus): única com sombra
+.mk-surface--float {
+  border-color: #efe7d8;
+  box-shadow: var(--mk-shadow-float);
+}
+
+// ============================================================
+// Ajustes globais dos componentes Quasar
+// ============================================================
+// Botões sem caixa alta e sem sombra (o Quasar não aceita props padrão
+// por configuração, então o padrão do design vem daqui)
+.q-btn {
+  border-radius: var(--mk-radius-sm);
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.q-btn--standard:before,
+.q-btn--actionable.q-btn--standard:active:before {
+  box-shadow: none;
+}
+
+// Botões de tamanho padrão: alvo mínimo de 44px
+.q-btn.q-btn--rectangle:not(.q-btn--dense) {
+  min-height: 44px;
+}
+
+// Secundário: contorno quente em vez da cor de marca
+.q-btn.mk-btn-secondary {
+  background: #fff;
+  color: var(--mk-ink);
+  &:before {
+    border-color: var(--mk-field);
+  }
+}
+
+// Destrutivo
+.q-btn.mk-btn-danger {
+  background: var(--mk-tile-soft);
+  color: var(--mk-tile-text);
+  &:before {
+    border: 1px solid var(--mk-tile-line);
+  }
+}
+
+// Botão-ícone 44×44 com borda (editar/excluir nas tabelas)
+.q-btn.mk-icon-btn {
+  width: 44px;
+  height: 44px;
+  min-height: 44px;
+  background: #fff;
+  color: var(--mk-graphite);
+  &:before {
+    border: 1px solid var(--mk-line);
+  }
+  &.mk-icon-btn--danger {
+    color: var(--mk-tile);
+  }
+}
+
+// Campos outlined: borda quente e raio 10
+.q-field--outlined .q-field__control {
+  border-radius: var(--mk-radius-sm);
+  &:before {
+    border-color: var(--mk-field);
+  }
+}
+
+.q-field--error.q-field--outlined .q-field__control:before {
+  border-color: var(--mk-tile);
+}
+
+.q-menu,
+.q-dialog__inner > .q-card {
+  border-radius: var(--mk-radius-md);
+}
+
+.q-menu {
+  box-shadow: var(--mk-shadow-float);
 }
 
 // Modais ($q.dialog) — visual preservado do ModalShell original

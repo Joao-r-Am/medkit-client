@@ -11,7 +11,7 @@ export default defineConfig((/* ctx */) => {
     // app boot file (/src/boot)
     // --> boot files are part of "main.js"
     // https://v2.quasar.dev/quasar-cli-vite/boot-files
-    boot: ["axios"],
+    boot: ["fonts", "axios"],
 
     // https://v2.quasar.dev/quasar-cli-vite/quasar-config-file#css
     css: ["app.scss"],
@@ -25,9 +25,9 @@ export default defineConfig((/* ctx */) => {
       // 'line-awesome',
       // 'roboto-font-latin-ext', // this or either 'roboto-font', NEVER both!
 
-      "roboto-font", // opcional
-      "material-icons", // opcional
-      "fontawesome-v7" // ícones usados no projeto original (fa-solid/fa-regular)
+      "material-icons", // usado internamente por componentes do Quasar (setas, check)
+      "material-symbols-outlined", // ícones de linha do redesign (prefixo "o_")
+      "fontawesome-v7" // ícones legados (fa-solid/fa-regular) — remover ao fim do redesign
     ],
 
     // https://v2.quasar.dev/quasar-cli-vite/quasar-config-file#build
@@ -82,17 +82,18 @@ export default defineConfig((/* ctx */) => {
     framework: {
       config: {
         brand: {
-          primary: "#4E6E5D",
-          secondary: "#562C2C",
-          accent: "#6A9480",
+          // Paleta do redesign (ver tokens --mk-* em src/css/app.scss)
+          primary: "#3B6246", // salva · ação principal
+          secondary: "#1E1713", // casca · menu lateral
+          accent: "#8A6516", // âmbar · atenção
 
-          dark: "#2A1A1A",
-          "dark-page": "#FBF2E3",
+          dark: "#1E1713",
+          "dark-page": "#FCF8F1",
 
-          positive: "#4E6E5D",
-          negative: "#B3403C",
-          info: "#7A6A5A",
-          warning: "#F5DFBB"
+          positive: "#3B6246",
+          negative: "#A33B28", // telha · destrutivo
+          info: "#2E5A7A",
+          warning: "#8A6516"
         }
       },
 
