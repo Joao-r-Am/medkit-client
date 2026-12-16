@@ -1,5 +1,5 @@
 <template>
-  <AppLayout title="Cadastros">
+  <AppLayout title="Procedimentos">
     <RegistrationsList
       ref="registrationsList"
       title="Procedimentos"
@@ -26,25 +26,12 @@
       </template>
 
       <template #cell-actions="cellProps">
-        <q-btn
-          v-if="canWrite"
-          flat
-          round
-          dense
-          size="sm"
-          icon="fa-solid fa-pen"
-          class="text-grey-6"
-          data-test="edit-procedure"
-          @click="editProcedure(cellProps.row)"
-        />
-        <q-btn
-          flat
-          round
-          dense
-          size="sm"
-          icon="fa-solid fa-trash"
-          color="negative"
-          @click="deleteProcedure(cellProps.row)"
+        <RowActions
+          :can-edit="canWrite"
+          :item-name="String(cellProps.row.name ?? '')"
+          edit-test="edit-procedure"
+          @edit="editProcedure(cellProps.row)"
+          @remove="deleteProcedure(cellProps.row)"
         />
       </template>
     </RegistrationsList>
@@ -63,6 +50,7 @@ import services from "@/services";
 import { invalidate, loadProcedures } from "@/services/queries";
 import { useClinicStore } from "@/stores/clinic";
 import toasty from "@/utils/toast";
+import RowActions from "@/components/ui/RowActions.vue";
 
 defineOptions({ name: "RegistrationsProceduresPage" });
 

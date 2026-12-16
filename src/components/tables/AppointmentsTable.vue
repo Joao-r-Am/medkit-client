@@ -35,25 +35,10 @@
       </template>
 
       <template #cell-actions="cellProps">
-        <q-btn
-          flat
-          round
-          dense
-          size="sm"
-          icon="fa-regular fa-pen-to-square"
-          class="text-grey-6 app-action"
-          title="Editar"
-          @click="emit('edit', cellProps.row)"
-        />
-        <q-btn
-          flat
-          round
-          dense
-          size="sm"
-          icon="fa-regular fa-trash-can"
-          class="text-grey-6 app-action app-action--danger"
-          title="Excluir"
-          @click="emit('remove', cellProps.row)"
+        <RowActions
+          :item-name="String(cellProps.row.patient?.name ?? '')"
+          @edit="emit('edit', cellProps.row)"
+          @remove="emit('remove', cellProps.row)"
         />
       </template>
     </AppTable>
@@ -71,6 +56,7 @@ import AppTable from "@/components/tables/AppTable.vue";
 import { serviceLabel } from "@/utils/appointment-utils";
 import StatusChip from "@/components/ui/StatusChip.vue";
 import { formatDate, formatTime } from "@/utils/date";
+import RowActions from "@/components/ui/RowActions.vue";
 
 defineOptions({ name: "AppointmentsTable" });
 
@@ -141,14 +127,5 @@ const shownRangeLabel = computed(() => {
   margin: 0;
   font-size: 0.75rem;
   color: #9ca3af;
-}
-
-.app-action:hover {
-  color: var(--app-green) !important;
-
-  &--danger:hover,
-  &.app-action--danger:hover {
-    color: #dc2626 !important;
-  }
 }
 </style>

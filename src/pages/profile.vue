@@ -1,5 +1,5 @@
 <template>
-  <AppLayout title="Perfil">
+  <AppLayout title="Meu perfil">
     <div class="app-profile col overflow-auto">
       <div class="q-mb-md">
         <h1 class="text-h5 text-weight-bolder text-grey-8 q-my-none">

@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import AvatarInitials from "@/components/ui/AvatarInitials.vue";
 import ListToolbar from "@/components/ui/ListToolbar.vue";
 import RoleTag from "@/components/ui/RoleTag.vue";
+import RowActions from "@/components/ui/RowActions.vue";
 import SoonFeature from "@/components/ui/SoonFeature.vue";
 import StatusChip from "@/components/ui/StatusChip.vue";
 import { statusTone } from "@/utils/appointment-utils";
@@ -95,5 +96,42 @@ describe("ListToolbar", () => {
       props: { searchable: false, clearable: true }
     });
     expect(withClear.find(".mk-list-toolbar__clear").exists()).toBe(true);
+  });
+});
+
+describe("RowActions", () => {
+  // No teste o `q-btn` não é resolvido pelo plugin do Quasar
+  const global = {
+    stubs: {
+      QBtn: {
+        template:
+          "<button type='button' @click=\"$emit('click')\"><slot /></button>",
+        emits: ["click"]
+      }
+    }
+  };
+
+  it("emite editar e excluir com rótulos acessíveis", async () => {
+    const wrapper = mount(RowActions, {
+      props: { itemName: "Ana Ferreira", editTest: "edit-x" },
+      global
+    });
+
+    const [edit, remove] = wrapper.findAll("button");
+    expect(edit!.attributes("aria-label")).toBe("Editar Ana Ferreira");
+    expect(edit!.attributes("data-test")).toBe("edit-x");
+    expect(remove!.attributes("aria-label")).toBe("Excluir Ana Ferreira");
+
+    await edit!.trigger("click");
+    await remove!.trigger("click");
+    expect(wrapper.emitted("edit")).toHaveLength(1);
+    expect(wrapper.emitted("remove")).toHaveLength(1);
+  });
+
+  it("esconde editar sem permissão", () => {
+    const wrapper = mount(RowActions, { props: { canEdit: false }, global });
+    const buttons = wrapper.findAll("button");
+    expect(buttons).toHaveLength(1);
+    expect(buttons[0]!.attributes("aria-label")).toBe("Excluir");
   });
 });

@@ -247,6 +247,31 @@ export function loadDashboard() {
   });
 }
 
+/**
+ * Quantos atendimentos a clínica ativa tem hoje (cancelados não contam).
+ * Alimenta o contador do item "Agendamentos" do menu. A chave começa com
+ * `appointments`, então o `invalidate("appointments")` que as telas chamam ao
+ * salvar um agendamento também zera este cache.
+ */
+export function loadTodayAppointmentsCount(now: Date = new Date()) {
+  const from = new Date(now);
+  from.setHours(0, 0, 0, 0);
+  const to = new Date(now);
+  to.setHours(23, 59, 59, 999);
+
+  return cached(`appointments:today:${toDateKey(now)}`, async () => {
+    const appointments = (await services.appointments.getAll({
+      limit: 500,
+      dateFrom: from.toISOString(),
+      dateTo: to.toISOString()
+    })) as { status?: string | null }[] | null;
+
+    return (appointments ?? []).filter(
+      appointment => appointment.status !== "CANCELLED"
+    ).length;
+  });
+}
+
 export function loadPatients() {
   return cached("patients", () =>
     services.patients.getAll({ limit: 20, offset: 0 })

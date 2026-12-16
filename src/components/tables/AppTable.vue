@@ -27,6 +27,7 @@
             v-for="col in headerProps.cols"
             :key="col.name"
             :props="headerProps"
+            :class="{ 'app-table__actions': col.name === 'actions' }"
           >
             {{ col.label }}
           </q-th>
@@ -40,7 +41,10 @@
         da página continuam valendo (passam direto ao q-table).
       -->
       <template #body-cell="cellProps">
-        <q-td :props="cellProps">
+        <q-td
+          :props="cellProps"
+          :class="{ 'app-table__actions': cellProps.col.name === 'actions' }"
+        >
           <slot :name="`cell-${cellProps.col.name}`" v-bind="cellProps">
             {{ cellProps.value }}
           </slot>
@@ -316,10 +320,11 @@ defineExpose({
     overflow-wrap: anywhere;
   }
 
-  // Ações ficam lado a lado, sem quebrar os botões
-  :deep(td.q-table--col-auto-width),
-  :deep(td:has(> .mk-icon-btn)) {
+  // Coluna de ações: só a largura dos botões, sempre lado a lado
+  :deep(.app-table__actions) {
+    width: 1%;
     white-space: nowrap;
+    text-align: right;
   }
 
   :deep(.app-table__header) th {
@@ -474,11 +479,9 @@ defineExpose({
   gap: 8px;
 
   // Alvo de 44px no toque
-  :deep(.mk-icon-btn) {
-    width: 44px;
-    height: 44px;
+  :deep(.mk-row-action) {
+    min-width: 44px;
     min-height: 44px;
-    border-radius: 10px;
   }
 }
 </style>

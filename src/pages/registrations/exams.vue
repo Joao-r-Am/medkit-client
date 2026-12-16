@@ -1,5 +1,5 @@
 <template>
-  <AppLayout title="Cadastros">
+  <AppLayout title="Exames">
     <RegistrationsList
       ref="registrationsList"
       title="Exames"
@@ -37,24 +37,11 @@
       </template>
 
       <template #cell-actions="cellProps">
-        <q-btn
-          flat
-          round
-          dense
-          size="sm"
-          icon="fa-solid fa-pen"
-          class="text-grey-6"
-          data-test="edit-exam"
-          @click="editExam(cellProps.row)"
-        />
-        <q-btn
-          flat
-          round
-          dense
-          size="sm"
-          icon="fa-solid fa-trash"
-          color="negative"
-          @click="deleteExam(cellProps.row)"
+        <RowActions
+          :item-name="String(cellProps.row.name ?? '')"
+          edit-test="edit-exam"
+          @edit="editExam(cellProps.row)"
+          @remove="deleteExam(cellProps.row)"
         />
       </template>
     </RegistrationsList>
@@ -72,6 +59,7 @@ import { confirmDelete } from "@/utils/confirm";
 import services from "@/services";
 import { invalidate, loadExams } from "@/services/queries";
 import toasty from "@/utils/toast";
+import RowActions from "@/components/ui/RowActions.vue";
 
 defineOptions({ name: "RegistrationsExamsPage" });
 

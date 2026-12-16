@@ -48,25 +48,12 @@
         </template>
 
         <template #cell-actions="cellProps">
-          <q-btn
-            v-if="canWrite"
-            flat
-            round
-            dense
-            size="sm"
-            icon="fa-solid fa-eye"
-            class="text-grey-6 app-action"
-            data-test="edit-patient"
-            @click="viewPatient(cellProps.row)"
-          />
-          <q-btn
-            flat
-            round
-            dense
-            size="sm"
-            icon="fa-solid fa-trash"
-            color="negative"
-            @click="deletePatient(cellProps.row)"
+          <RowActions
+            :can-edit="canWrite"
+            :item-name="String(cellProps.row.name ?? '')"
+            edit-test="edit-patient"
+            @edit="viewPatient(cellProps.row)"
+            @remove="deletePatient(cellProps.row)"
           />
         </template>
       </AppTable>
@@ -87,6 +74,7 @@ import services from "@/services";
 import { invalidate, isStaleError, loadPatients } from "@/services/queries";
 import { useClinicStore } from "@/stores/clinic";
 import toasty from "@/utils/toast";
+import RowActions from "@/components/ui/RowActions.vue";
 
 defineOptions({ name: "PatientsPage" });
 

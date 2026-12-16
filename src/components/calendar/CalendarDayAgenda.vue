@@ -81,26 +81,11 @@
             <p class="day-agenda__card-meta">
               <span class="ellipsis">{{ serviceLabel(appointment) }}</span>
             </p>
-            <div class="row justify-end q-gutter-x-xs q-mt-xs">
-              <q-btn
-                flat
-                round
-                dense
-                size="sm"
-                icon="fa-regular fa-pen-to-square"
-                class="text-grey-6 app-action"
-                title="Editar"
-                @click="emit('edit', appointment)"
-              />
-              <q-btn
-                flat
-                round
-                dense
-                size="sm"
-                icon="fa-regular fa-trash-can"
-                class="text-grey-6 app-action app-action--danger"
-                title="Excluir"
-                @click="emit('remove', appointment)"
+            <div class="row justify-end q-mt-xs">
+              <RowActions
+                :item-name="appointment.patient?.name ?? ''"
+                @edit="emit('edit', appointment)"
+                @remove="emit('remove', appointment)"
               />
             </div>
           </div>
@@ -135,6 +120,7 @@ import {
   readableTextColor,
   serviceLabel
 } from "@/utils/appointment-utils";
+import RowActions from "@/components/ui/RowActions.vue";
 import StatusChip from "@/components/ui/StatusChip.vue";
 import { formatDate, formatTime } from "@/utils/date";
 import type {
@@ -260,14 +246,6 @@ function cardStyle(appointment: CalendarAppointment) {
   width: 8px;
   height: 8px;
   border-radius: 999px;
-}
-
-.app-action:hover {
-  color: var(--app-green) !important;
-
-  &.app-action--danger:hover {
-    color: #dc2626 !important;
-  }
 }
 
 .day-agenda__slots {

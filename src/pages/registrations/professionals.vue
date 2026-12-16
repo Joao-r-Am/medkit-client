@@ -1,5 +1,5 @@
 <template>
-  <AppLayout title="Cadastros">
+  <AppLayout title="Profissionais">
     <RegistrationsList
       ref="registrationsList"
       title="Médicos / Profissionais"
@@ -22,25 +22,12 @@
       </template>
 
       <template #cell-actions="cellProps">
-        <q-btn
-          v-if="canWrite"
-          flat
-          round
-          dense
-          size="sm"
-          icon="fa-solid fa-pen"
-          class="text-grey-6"
-          data-test="edit-professional"
-          @click="editProfessional(cellProps.row)"
-        />
-        <q-btn
-          flat
-          round
-          dense
-          size="sm"
-          icon="fa-solid fa-trash"
-          color="negative"
-          @click="deleteProfessional(cellProps.row)"
+        <RowActions
+          :can-edit="canWrite"
+          :item-name="String(cellProps.row.name ?? '')"
+          edit-test="edit-professional"
+          @edit="editProfessional(cellProps.row)"
+          @remove="deleteProfessional(cellProps.row)"
         />
       </template>
     </RegistrationsList>
@@ -59,6 +46,7 @@ import services from "@/services";
 import { invalidate, loadProfessionals } from "@/services/queries";
 import { useClinicStore } from "@/stores/clinic";
 import toasty from "@/utils/toast";
+import RowActions from "@/components/ui/RowActions.vue";
 
 defineOptions({ name: "RegistrationsProfessionalsPage" });
 

@@ -1,6 +1,6 @@
 import { flushPromises, mount } from "@vue/test-utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import AppLayout from "@/components/layout/AppLayout.vue";
+import AppSidebar from "@/components/layout/AppSidebar.vue";
 import PatientsPage from "@/pages/patients.vue";
 import ExamsPage from "@/pages/registrations/exams.vue";
 import ProfessionalsPage from "@/pages/registrations/professionals.vue";
@@ -36,7 +36,8 @@ vi.mock("@/services/queries", () => ({
   loadPatients: vi.fn().mockResolvedValue([]),
   loadExams: vi.fn().mockResolvedValue([]),
   loadProcedures: vi.fn().mockResolvedValue([]),
-  loadProfessionals: vi.fn().mockResolvedValue([])
+  loadProfessionals: vi.fn().mockResolvedValue([]),
+  loadTodayAppointmentsCount: vi.fn().mockResolvedValue(0)
 }));
 
 const AppLayoutStub = { template: "<div><slot /></div>", props: ["title"] };
@@ -78,9 +79,7 @@ describe("permissões na UI", () => {
       ["appointments.read", "patients.read", "procedures.read"].includes(code)
     );
 
-    const wrapper = mount(AppLayout, {
-      global: { stubs: { QExpansionItem: { template: "<div><slot /></div>" } } }
-    });
+    const wrapper = mount(AppSidebar);
 
     expect(wrapper.text()).toContain("Agendamentos");
     expect(wrapper.text()).toContain("Pacientes");
@@ -93,9 +92,7 @@ describe("permissões na UI", () => {
   it("Esconde as seções do menu sem permissão de leitura", () => {
     canMock.mockReturnValue(false);
 
-    const wrapper = mount(AppLayout, {
-      global: { stubs: { QExpansionItem: { template: "<div><slot /></div>" } } }
-    });
+    const wrapper = mount(AppSidebar);
 
     expect(wrapper.text()).not.toContain("Agendamentos");
     expect(wrapper.text()).not.toContain("Pacientes");
