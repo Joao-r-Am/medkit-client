@@ -2,6 +2,8 @@ import { flushPromises, mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { notifyMock } from "@/__tests__/setup";
+import InviteDialog from "@/components/team/InviteDialog.vue";
+import { notify } from "@/services/clinic-lifecycle";
 
 const { listMock, resendMock, revokeMock, rolesMock, createInvitationMock } =
   vi.hoisted(() => ({
@@ -109,10 +111,16 @@ describe("pages/team", () => {
       JSON.stringify({
         membership_id: "m1",
         clinic_id: "c1",
-        clinic: { id: "c1", name: "Clínica X", max_users: 5 }
+        clinic: { id: "c1", name: "Clínica X", max_users: 5 },
+        permissions: ["team.invite"]
       })
     );
   });
+
+  function setPermissions(permissions: string[]) {
+    const context = JSON.parse(localStorage.getItem("clinic")!);
+    localStorage.setItem("clinic", JSON.stringify({ ...context, permissions }));
+  }
 
   it("mostra skeletons enquanto carrega", async () => {
     listMock.mockReturnValue(new Promise(() => {}));
@@ -256,6 +264,56 @@ describe("pages/team", () => {
     await flushPromises();
 
     expect(wrapper.text()).toContain("membro@medkit.com");
+    wrapper.unmount();
+  });
+
+  it("esconde Convidar sem team.invite ou team.manage", async () => {
+    setPermissions([]);
+    listMock.mockResolvedValue([]);
+
+    const wrapper = await mountPage();
+    await flushPromises();
+
+    expect(wrapper.find('[data-test="open-invite"]').exists()).toBe(false);
+    expect(wrapper.find('[data-test="empty-invite"]').exists()).toBe(false);
+    wrapper.unmount();
+  });
+
+  it("mostra Convidar com team.manage", async () => {
+    setPermissions(["team.manage"]);
+    listMock.mockResolvedValue([]);
+
+    const wrapper = await mountPage();
+    await flushPromises();
+
+    expect(wrapper.find('[data-test="open-invite"]').exists()).toBe(true);
+    wrapper.unmount();
+  });
+
+  it("reseta filtro e diálogo na troca de clínica", async () => {
+    listMock.mockResolvedValue([invitation()]);
+
+    const wrapper = await mountPage();
+    await flushPromises();
+
+    await wrapper
+      .findAll("button")
+      .find(button => button.text() === "Aceitos")!
+      .trigger("click");
+    expect(wrapper.text()).toContain("Nenhum convite neste status");
+
+    await wrapper.find('[data-test="open-invite"]').trigger("click");
+    await flushPromises();
+    const dialog = wrapper.findComponent(InviteDialog);
+    const modelValue = () =>
+      (dialog.props() as { modelValue: boolean }).modelValue;
+    expect(modelValue()).toBe(true);
+
+    notify();
+    await flushPromises();
+
+    expect(wrapper.text()).toContain("Nenhum convite ainda");
+    expect(modelValue()).toBe(false);
     wrapper.unmount();
   });
 });

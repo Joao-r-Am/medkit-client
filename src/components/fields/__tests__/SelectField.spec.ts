@@ -1,6 +1,7 @@
 import { flushPromises, mount } from "@vue/test-utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import SelectField from "@/components/fields/SelectField.vue";
+import { notify } from "@/services/clinic-lifecycle";
 
 const { getAll } = vi.hoisted(() => ({ getAll: vi.fn() }));
 
@@ -22,19 +23,33 @@ const QSelectStub = {
   `
 };
 
+let activeWrapper: { unmount: () => void } | null = null;
+
 async function mountSelect(filterParams = { professionalId: "p1" }) {
+  // Sem desmontar o campo anterior, o lifecycle acumularia inscritos e um
+  // notify dispararia buscas de testes já encerrados.
+  activeWrapper?.unmount();
   const wrapper = mount(SelectField, {
     props: { options: [], resource: "exams", filterParams },
     global: { stubs: { QSelect: QSelectStub } }
   });
+  activeWrapper = wrapper;
   await flushPromises();
   return wrapper;
+}
+
+function setClinic(clinicId: string) {
+  localStorage.setItem(
+    "clinic",
+    JSON.stringify({ membership_id: `m-${clinicId}`, clinic_id: clinicId })
+  );
 }
 
 describe("components/fields/SelectField", () => {
   beforeEach(() => {
     getAll.mockReset();
     getAll.mockResolvedValue([{ id: "i1", name: "Todos os exames" }]);
+    setClinic("A");
   });
 
   it("busca inicial ao abrir e ignora o filtro vazio interno do Quasar", async () => {
@@ -140,5 +155,72 @@ describe("components/fields/SelectField", () => {
     await flushPromises();
 
     expect(getAll).toHaveBeenCalledTimes(1);
+  });
+
+  it("refaz a busca ao trocar de clínica com os mesmos filtros", async () => {
+    getAll.mockImplementation(async () => [
+      {
+        id: "i1",
+        name: localStorage.getItem("clinic")?.includes('"B"')
+          ? "Exame da B"
+          : "Exame da A"
+      }
+    ]);
+    const wrapper = await mountSelect();
+
+    await wrapper.find('[data-test="open"]').trigger("click");
+    await flushPromises();
+    expect(wrapper.text()).toContain("Exame da A");
+
+    setClinic("B");
+    notify();
+    await flushPromises();
+
+    expect(getAll).toHaveBeenCalledTimes(2);
+    expect(getAll).toHaveBeenLastCalledWith(
+      expect.objectContaining({ resource: "exams", professionalId: "p1" })
+    );
+    expect(wrapper.text()).toContain("Exame da B");
+    expect(wrapper.text()).not.toContain("Exame da A");
+
+    await wrapper.find('[data-test="open"]').trigger("click");
+    await flushPromises();
+    expect(getAll).toHaveBeenCalledTimes(2);
+  });
+
+  it("descarta resposta lenta da clínica A depois de notify", async () => {
+    let resolveOld!: (value: { id: string; name: string }[]) => void;
+    getAll
+      .mockImplementationOnce(
+        () =>
+          new Promise(resolve => {
+            resolveOld = resolve;
+          })
+      )
+      .mockResolvedValue([{ id: "i2", name: "Exame da B" }]);
+
+    const wrapper = await mountSelect();
+    await wrapper.find('[data-test="open"]').trigger("click");
+    await flushPromises();
+
+    setClinic("B");
+    notify();
+    await flushPromises();
+
+    resolveOld!([{ id: "i1", name: "Exame da A" }]);
+    await flushPromises();
+
+    expect(wrapper.text()).toContain("Exame da B");
+    expect(wrapper.text()).not.toContain("Exame da A");
+  });
+
+  it("desinscreve do lifecycle ao desmontar", async () => {
+    const wrapper = await mountSelect();
+    wrapper.unmount();
+
+    notify();
+    await flushPromises();
+
+    expect(getAll).not.toHaveBeenCalled();
   });
 });

@@ -1,6 +1,7 @@
 import { createPinia, setActivePinia } from "pinia";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MembershipStatus } from "@/interfaces/clinic";
+import { subscribe } from "@/services/clinic-lifecycle";
 import { cached } from "@/services/queries";
 
 const { myClinicsMock, selectClinicMock, createClinicMock, acceptMock } =
@@ -413,6 +414,51 @@ describe("stores/clinic", () => {
 
       await cached("cache:reset-store", fetcher);
       expect(fetcher).toHaveBeenCalledTimes(2);
+    });
+
+    it("avisa as telas inscritas na troca e no reset", async () => {
+      myClinicsMock.mockResolvedValue([membership()]);
+      selectClinicMock.mockResolvedValue({
+        data: {
+          data: {
+            token: "tenant",
+            membership_id: "m1",
+            clinic_id: "c1",
+            clinic: { id: "c1" }
+          }
+        },
+        error: null
+      });
+
+      const cleanup = vi.fn();
+      const unsubscribe = subscribe(cleanup);
+      const store = await loadStore();
+      await store.fetchMyClinics();
+      await store.selectMembership("m1");
+      expect(cleanup).toHaveBeenCalledTimes(1);
+
+      store.$reset();
+      expect(cleanup).toHaveBeenCalledTimes(2);
+
+      unsubscribe();
+    });
+  });
+
+  describe("can", () => {
+    it("reflete as permissões do contexto ativo", async () => {
+      localStorage.setItem(
+        "clinic",
+        JSON.stringify({
+          membership_id: "m1",
+          clinic_id: "c1",
+          permissions: ["patients.write", "team.manage"]
+        })
+      );
+
+      const store = await loadStore();
+      expect(store.can("patients.write")).toBe(true);
+      expect(store.can("team.manage")).toBe(true);
+      expect(store.can("patients.read")).toBe(false);
     });
   });
 });

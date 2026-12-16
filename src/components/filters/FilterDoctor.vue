@@ -29,7 +29,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, onMounted, onUnmounted, ref } from "vue";
+import { subscribe } from "@/services/clinic-lifecycle";
 
 defineOptions({ name: "FilterDoctor" });
 
@@ -55,4 +56,16 @@ function onFilter(inputValue: string, update: (callback: () => void) => void) {
     needle.value = inputValue;
   });
 }
+
+let unsubscribe: (() => void) | null = null;
+
+onMounted(() => {
+  unsubscribe = subscribe(() => {
+    needle.value = "";
+  });
+});
+
+onUnmounted(() => {
+  unsubscribe?.();
+});
 </script>

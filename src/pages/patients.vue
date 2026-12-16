@@ -4,11 +4,13 @@
       <div class="row items-center justify-between q-mb-md q-gutter-y-sm">
         <div></div>
         <q-btn
+          v-if="canWrite"
           unelevated
           no-caps
           icon="fa-solid fa-plus"
           label="Criar Paciente"
           class="app-btn-primary"
+          data-test="create-patient"
           @click="createUser()"
         />
       </div>
@@ -53,12 +55,14 @@
         <template #body-cell-actions="cellProps">
           <q-td :props="cellProps" class="text-right">
             <q-btn
+              v-if="canWrite"
               flat
               round
               dense
               size="sm"
               icon="fa-solid fa-eye"
               class="text-grey-6 app-action"
+              data-test="edit-patient"
               @click="viewPatient(cellProps.row)"
             />
             <q-btn
@@ -78,7 +82,7 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, reactive } from "vue";
+import { computed, onMounted, reactive } from "vue";
 import { useQuasar } from "quasar";
 import type { QTableColumn } from "quasar";
 import AppLayout from "@/components/layout/AppLayout.vue";
@@ -87,12 +91,15 @@ import ModalUserEdit from "@/components/modals/ModalUserEdit.vue";
 import { confirmDelete } from "@/utils/confirm";
 import { formatDate } from "@/utils/date";
 import services from "@/services";
-import { invalidate, loadPatients } from "@/services/queries";
+import { invalidate, isStaleError, loadPatients } from "@/services/queries";
+import { useClinicStore } from "@/stores/clinic";
 import toasty from "@/utils/toast";
 
 defineOptions({ name: "PatientsPage" });
 
 const $q = useQuasar();
+const clinicStore = useClinicStore();
+const canWrite = computed(() => clinicStore.can("patients.write"));
 
 const state = reactive({
   isLoading: true,
@@ -156,6 +163,7 @@ async function fetchPatients() {
     state.patients = (await loadPatients()) ?? [];
     state.hasError = false;
   } catch (error) {
+    if (isStaleError(error)) return;
     state.hasError = true;
     toasty.errorToasty({ title: "Erro ao carregar pacientes" }, error);
   } finally {

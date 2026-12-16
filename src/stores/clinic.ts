@@ -1,7 +1,7 @@
 import { defineStore } from "pinia";
 import { reactive } from "vue";
 import services from "../services";
-import { clearCache } from "../services/queries";
+import { notify, registerContextReset } from "../services/clinic-lifecycle";
 import type {
   ICreateClinic,
   IClinic,
@@ -59,6 +59,12 @@ export const useClinicStore = defineStore("clinic", () => {
     selecting: false
   });
 
+  // O interceptor de 401 precisa limpar o contexto em memória sem importar a
+  // store: o boot roda antes do Pinia (e em testes que não o instalam).
+  registerContextReset(() => {
+    state.activeContext = null;
+  });
+
   /** Busca os vínculos do usuário. `force` ignora o cache em memória. */
   async function fetchMyClinics(force = false): Promise<void> {
     if (state.loaded && !force) return;
@@ -111,8 +117,6 @@ export const useClinicStore = defineStore("clinic", () => {
 
     const selection = data.data;
 
-    // A troca de clínica muda o escopo de tudo que está em cache.
-    clearCache();
     state.activeContext = {
       membership_id: membershipId,
       clinic_id: selection.clinic_id,
@@ -126,6 +130,10 @@ export const useClinicStore = defineStore("clinic", () => {
     );
     window.localStorage.setItem("token", selection.token);
     state.selecting = false;
+
+    // Depois de trocar token/contexto: cache e estado local das telas montadas
+    // passam a pertencer à clínica nova.
+    notify();
     return membership;
   }
 
@@ -197,7 +205,7 @@ export const useClinicStore = defineStore("clinic", () => {
 
   /** Limpa o contexto de clínica (troca de sessão/logout). */
   function $reset(): void {
-    clearCache();
+    notify({ clearContext: true });
     state.memberships = [];
     state.loading = false;
     state.loaded = false;
@@ -206,7 +214,11 @@ export const useClinicStore = defineStore("clinic", () => {
     state.selecting = false;
   }
 
-  /** Permissão da clínica ativa (os códigos vêm de /me/clinics). */
+  /**
+   * Permissão da clínica ativa (os códigos vêm de /me/clinics). Usada apenas
+   * para esconder ações na UI: não é controle de segurança — a API continua
+   * autorizando cada operação e responde 403 quando o código não é concedido.
+   */
   function can(code: string): boolean {
     return state.activeContext?.permissions.includes(code) ?? false;
   }

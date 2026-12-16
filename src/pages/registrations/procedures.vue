@@ -10,11 +10,13 @@
     >
       <template #header-actions>
         <q-btn
+          v-if="canWrite"
           unelevated
           no-caps
           icon="fa-solid fa-plus"
           label="Novo Procedimento"
           class="app-btn-primary"
+          data-test="create-procedure"
           @click="createProcedure()"
         />
       </template>
@@ -28,12 +30,14 @@
       <template #body-cell-actions="cellProps">
         <q-td :props="cellProps" class="text-right">
           <q-btn
+            v-if="canWrite"
             flat
             round
             dense
             size="sm"
             icon="fa-solid fa-pen"
             class="text-grey-6"
+            data-test="edit-procedure"
             @click="editProcedure(cellProps.row)"
           />
           <q-btn
@@ -52,7 +56,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from "vue";
+import { computed, ref } from "vue";
 import { useQuasar } from "quasar";
 import type { QTableColumn } from "quasar";
 import AppLayout from "@/components/layout/AppLayout.vue";
@@ -61,11 +65,14 @@ import ModalProcedureEdit from "@/components/modals/ModalProcedureEdit.vue";
 import { confirmDelete } from "@/utils/confirm";
 import services from "@/services";
 import { invalidate, loadProcedures } from "@/services/queries";
+import { useClinicStore } from "@/stores/clinic";
 import toasty from "@/utils/toast";
 
 defineOptions({ name: "RegistrationsProceduresPage" });
 
 const $q = useQuasar();
+const clinicStore = useClinicStore();
+const canWrite = computed(() => clinicStore.can("procedures.write"));
 
 const registrationsList = ref<InstanceType<typeof RegistrationsList> | null>(
   null

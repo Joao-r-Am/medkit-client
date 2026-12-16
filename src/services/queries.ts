@@ -21,12 +21,41 @@ import type { WeekRange } from "@/utils/date";
  */
 const TTL = 30_000;
 
-type CacheEntry = { at: number; promise: Promise<unknown> };
+type CacheEntry = {
+  at: number;
+  promise: Promise<unknown>;
+  generation: number;
+  controller: AbortController;
+};
 
 const cache = new Map<string, CacheEntry>();
+let generation = 0;
+
+/**
+ * Resposta que chegou depois da troca de clínica (ou de uma invalidação) e
+ * portanto não pode ser usada. Quem chama `cached` deve ignorá-la com
+ * `isStaleError`, sem transformá-la em erro de tela.
+ */
+export class StaleClinicError extends Error {
+  constructor() {
+    super("Contexto de clínica alterado durante a consulta.");
+    this.name = "StaleClinicError";
+  }
+}
+
+export function isStaleError(error: unknown): boolean {
+  return (
+    error instanceof StaleClinicError ||
+    (error instanceof Error && error.name === "StaleClinicError")
+  );
+}
+
+function isObsolete(entry: CacheEntry): boolean {
+  return entry.generation !== generation || entry.controller.signal.aborted;
+}
 
 /** Chaves sempre incluem a clínica ativa para impedir vazamento entre tenants. */
-function clinicScope(): string {
+export function clinicScope(): string {
   if (typeof window === "undefined") return "sem-contexto";
   try {
     const raw = window.localStorage.getItem("clinic");
@@ -48,10 +77,34 @@ export function cached<T>(
 ): Promise<T> {
   const scopedKey = scoped(key);
   const hit = cache.get(scopedKey);
-  if (hit && Date.now() - hit.at < ttl) return hit.promise as Promise<T>;
+  if (hit && !isObsolete(hit) && Date.now() - hit.at < ttl) {
+    return hit.promise as Promise<T>;
+  }
 
-  const promise = fetcher();
-  cache.set(scopedKey, { at: Date.now(), promise });
+  const controller = new AbortController();
+  const entryGeneration = generation;
+  const obsolete = () =>
+    entryGeneration !== generation || controller.signal.aborted;
+
+  const promise = Promise.resolve()
+    .then(() => fetcher())
+    .then(
+      value => {
+        if (obsolete()) throw new StaleClinicError();
+        return value;
+      },
+      error => {
+        if (obsolete()) throw new StaleClinicError();
+        throw error;
+      }
+    );
+
+  cache.set(scopedKey, {
+    at: Date.now(),
+    promise,
+    generation: entryGeneration,
+    controller
+  });
 
   // Erro nunca fica em cache: a próxima navegação precisa tentar de novo.
   promise.catch(() => {
@@ -67,13 +120,21 @@ export function invalidate(prefix: string) {
 
   // Remover durante a iteração de um Map é seguro: o iterador segue a ordem
   // de inserção e não volta a chaves já visitadas.
-  for (const key of cache.keys()) {
-    if (key === target || key.startsWith(`${target}:`)) cache.delete(key);
+  for (const [key, entry] of cache) {
+    if (key === target || key.startsWith(`${target}:`)) {
+      entry.controller.abort();
+      cache.delete(key);
+    }
   }
 }
 
-/** Descarta todo o cache. Usado na troca de clínica e no logout. */
+/**
+ * Descarta todo o cache. Usado na troca de clínica e no logout: a geração
+ * invalida também as promises já em voo, que terminam em `StaleClinicError`.
+ */
 export function clearCache(): void {
+  generation += 1;
+  for (const entry of cache.values()) entry.controller.abort();
   cache.clear();
 }
 
@@ -172,8 +233,14 @@ export function loadAppointmentsPage(
 export function loadDashboard() {
   return cached("dashboard", async () => {
     const [patients, appointments] = await Promise.all([
-      services.patients.getAll(),
-      services.appointments.getAll()
+      services.patients.getAll().catch(error => {
+        if (isStaleError(error)) return [];
+        throw error;
+      }),
+      services.appointments.getAll().catch(error => {
+        if (isStaleError(error)) return [];
+        throw error;
+      })
     ]);
 
     return { patients: patients ?? [], appointments: appointments ?? [] };
@@ -225,6 +292,10 @@ const ROUTE_PREFETCH: Record<string, () => Promise<unknown>> = {
 
 export function prefetchRoute(path: string): Promise<unknown> {
   const load = ROUTE_PREFETCH[path];
+  if (!load) return Promise.resolve();
 
-  return load ? load() : Promise.resolve();
+  return load().catch(error => {
+    if (isStaleError(error)) return;
+    throw error;
+  });
 }

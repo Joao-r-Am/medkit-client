@@ -34,8 +34,10 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import services from "@/services";
+import { subscribe } from "@/services/clinic-lifecycle";
+import { clinicScope } from "@/services/queries";
 import type {
   SelectOption,
   SelectOptionsParams,
@@ -85,7 +87,7 @@ let menuUpdate: ((callback: () => void) => void) | null = null;
 let lastFetched: { key: string; q: string; order: SelectOrder } | null = null;
 
 function remoteKey() {
-  return `${props.resource ?? ""}:${JSON.stringify(props.filterParams ?? {})}`;
+  return `${clinicScope()}:${props.resource ?? ""}:${JSON.stringify(props.filterParams ?? {})}`;
 }
 
 const filteredOptions = computed<SelectOption[]>(() => {
@@ -180,13 +182,25 @@ function onPopupShow() {
   void loadRemoteOptions("");
 }
 
-watch(remoteKey, key => {
+function resetRemoteState() {
   requestSequence += 1;
   isLoading.value = false;
   lastFetched = null;
-  initialCache.delete(key);
+  initialCache.clear();
   remoteOptions.value = [];
   void loadRemoteOptions("");
+}
+
+watch(remoteKey, resetRemoteState);
+
+let unsubscribe: (() => void) | null = null;
+
+onMounted(() => {
+  unsubscribe = subscribe(resetRemoteState);
+});
+
+onUnmounted(() => {
+  unsubscribe?.();
 });
 
 function onClear() {

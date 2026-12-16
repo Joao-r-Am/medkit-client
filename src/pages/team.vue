@@ -11,6 +11,7 @@
           </p>
         </div>
         <q-btn
+          v-if="canInvite"
           unelevated
           no-caps
           color="primary"
@@ -78,7 +79,7 @@
           dias e pode ser revogado a qualquer momento antes do aceite.
         </p>
         <q-btn
-          v-if="statusFilter === 'all'"
+          v-if="canInvite && statusFilter === 'all'"
           unelevated
           no-caps
           color="primary"
@@ -186,11 +187,12 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue";
+import { computed, onMounted, onUnmounted, ref } from "vue";
 import { useQuasar } from "quasar";
 import AppLayout from "@/components/layout/AppLayout.vue";
 import InviteDialog from "@/components/team/InviteDialog.vue";
 import services from "@/services";
+import { subscribe } from "@/services/clinic-lifecycle";
 import { useClinicStore } from "@/stores/clinic";
 import { errorCodeOf, errorStatusOf } from "@/utils/api-error";
 import { formatDate } from "@/utils/date";
@@ -226,6 +228,10 @@ const teamLimit = computed(
   () => clinicStore.state.activeContext?.clinic?.max_users ?? null
 );
 
+const canInvite = computed(
+  () => clinicStore.can("team.invite") || clinicStore.can("team.manage")
+);
+
 const visibleInvitations = computed(() =>
   invitations.value.filter(
     invitation =>
@@ -240,8 +246,27 @@ const emptyTitle = computed(() =>
     : "Nenhum convite neste status"
 );
 
+/** Troca de clínica: nada da clínica anterior pode continuar visível. */
+function resetLocalState() {
+  statusFilter.value = "all";
+  inviteDialogOpen.value = false;
+  revokeDialogOpen.value = false;
+  revokeTarget.value = null;
+  resendingId.value = null;
+  revoking.value = false;
+  invitations.value = [];
+  error.value = null;
+}
+
+let unsubscribe: (() => void) | null = null;
+
 onMounted(() => {
+  unsubscribe = subscribe(resetLocalState);
   void loadInvitations();
+});
+
+onUnmounted(() => {
+  unsubscribe?.();
 });
 
 async function loadInvitations(): Promise<void> {

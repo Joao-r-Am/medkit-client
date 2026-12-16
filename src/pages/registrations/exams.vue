@@ -15,6 +15,7 @@
           icon="fa-solid fa-plus"
           label="Novo Exame"
           class="app-btn-primary"
+          data-test="create-exam"
           @click="createExam()"
         />
       </template>
@@ -46,6 +47,7 @@
             size="sm"
             icon="fa-solid fa-pen"
             class="text-grey-6"
+            data-test="edit-exam"
             @click="editExam(cellProps.row)"
           />
           <q-btn
