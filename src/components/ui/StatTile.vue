@@ -3,6 +3,8 @@
     <span class="mk-stat-tile__label">{{ label }}</span>
     <q-skeleton v-if="loading" type="text" width="48px" height="40px" />
     <span v-else class="mk-stat-tile__value mk-num">{{ value }}</span>
+    <!-- Complemento visual opcional (barra de progresso, variação etc.) -->
+    <slot v-if="!loading" />
     <span v-if="hint" class="mk-stat-tile__hint">{{ hint }}</span>
   </div>
 </template>

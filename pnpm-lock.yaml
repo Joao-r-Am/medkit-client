@@ -20,6 +20,9 @@ importers:
       '@quasar/extras':
         specifier: ^2.0.4
         version: 2.0.4
+      apexcharts:
+        specifier: ^8.10.1
+        version: 8.10.1
       axios:
         specifier: ^1.19.0
         version: 1.19.0(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)
@@ -35,6 +38,9 @@ importers:
       vue-router:
         specifier: ^5.2.0
         version: 5.2.0(@vue/compiler-sfc@3.5.41)(pinia@4.0.3(@vue/devtools-api@8.2.1)(typescript@6.0.3)(vue@3.5.41(typescript@6.0.3)))(rolldown@1.2.4)(vite@8.2.1(@types/node@22.20.1)(jiti@2.7.0)(sass-embedded@1.102.0)(sass@1.102.0)(terser@5.50.0)(yaml@2.9.0))(vue@3.5.41(typescript@6.0.3))
+      vue3-apexcharts:
+        specifier: ^1.11.3
+        version: 1.11.3(apexcharts@8.10.1)(vue@3.5.41(typescript@6.0.3))
     devDependencies:
       '@quasar/app-vite':
         specifier: ^3.7.0
@@ -844,6 +850,13 @@ packages:
 
   alien-signals@3.2.1:
     resolution: {integrity: sha512-I8FjmltrfnDFoZedi5CG8DghVYNhzb/Ijluz7tCSJH0xpd0484Kowhbb1XDYOxfJpU1p5wnM2X54dA+IfGyD1g==}
+
+  apex-commons@0.11.1:
+    resolution: {integrity: sha512-NZSuYHD8Yhag7c9a7eeRoYjd01XaIRQ5bE2KBgZU3J59FSs9CzZa7kzYIIs5ibLfEGES3ShbD8aDYhqrMisKSQ==}
+
+  apexcharts@8.10.1:
+    resolution: {integrity: sha512-PBhm6fs9pyc2M27EV0dJ8LkHPUQVgQ7IyKEWuEABEnSV9r53tfQapynLsme3kRy11kY3/FeoOGWEZyV0br886w==}
+    engines: {node: ^20.19.0 || ^22.12.0 || >=24.0.0}
 
   asn1js@3.0.10:
     resolution: {integrity: sha512-S2s3aOytiKdFRdulw2qPE51MzjzVOisppcVv7jVFR+Kw0kxwvFrDcYA0h7Ndqbmj0HkMIXYWaoj7fli8kgx1eg==}
@@ -2037,6 +2050,12 @@ packages:
     peerDependencies:
       typescript: '>=5.0.0'
 
+  vue3-apexcharts@1.11.3:
+    resolution: {integrity: sha512-YmXi+cslU5XYg3uNF30R3B2MS7TfHsx1bcemi389GipELpzS4jGCs/iZjeXm8R3Brgrlp/ZqOpwemd39AmGWVQ==}
+    peerDependencies:
+      apexcharts: '>=5.10.0'
+      vue: '>=3.0.0'
+
   vue@3.5.41:
     resolution: {integrity: sha512-2laE0p+aK+/AOPG/XL/WepOs/GlK755LJ1XECi9kDUrz1FKNw8rb2Xzlw9JS1rqEV55nb0ttsKxVlTCcd+R5cg==}
     peerDependencies:
@@ -2747,6 +2766,12 @@ snapshots:
       - supports-color
 
   alien-signals@3.2.1: {}
+
+  apex-commons@0.11.1: {}
+
+  apexcharts@8.10.1:
+    dependencies:
+      apex-commons: 0.11.1
 
   asn1js@3.0.10:
     dependencies:
@@ -3798,6 +3823,11 @@ snapshots:
       '@volar/typescript': 2.4.28
       '@vue/language-core': 3.3.10
       typescript: 6.0.3
+
+  vue3-apexcharts@1.11.3(apexcharts@8.10.1)(vue@3.5.41(typescript@6.0.3)):
+    dependencies:
+      apexcharts: 8.10.1
+      vue: 3.5.41(typescript@6.0.3)
 
   vue@3.5.41(typescript@6.0.3):
     dependencies:

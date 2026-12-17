@@ -1,0 +1,45 @@
+// Cartões das seções da Home (incluído com `@use` dentro de <style scoped>).
+.mk-home-card {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px;
+  border-radius: 18px;
+  border-color: #ede3d2;
+}
+
+.mk-home-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.mk-home-card__title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--mk-ink);
+}
+
+.mk-home-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 24px 12px;
+  color: var(--mk-muted);
+  text-align: center;
+
+  p {
+    margin: 0;
+    font-size: 14px;
+    color: var(--mk-graphite);
+  }
+}
+
+// Linha de apoio sob o título de um cartão do dashboard
+.mk-dash-caption {
+  font-size: 13px;
+  color: var(--mk-muted);
+}

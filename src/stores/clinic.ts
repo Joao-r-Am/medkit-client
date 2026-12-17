@@ -162,12 +162,13 @@ export const useClinicStore = defineStore("clinic", () => {
         await selectMembership(actives[0]!.membership_id);
         return "/";
       } catch {
-        return "/profile";
+        return "/clinics";
       }
     }
 
     state.selecting = actives.length > 1;
-    return actives.length === 0 ? "/profile" : "/clinics";
+    // Sem vínculo ativo ou com vários: a lista de clínicas (criar ou escolher).
+    return "/clinics";
   }
 
   /** Cria a clínica do usuário (owner) e já entra nela. */

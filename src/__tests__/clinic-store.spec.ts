@@ -195,7 +195,7 @@ describe("stores/clinic", () => {
       expect(selectClinicMock).not.toHaveBeenCalled();
     });
 
-    it("contexto stale (o vínculo não existe mais) é descartado e vai para /profile", async () => {
+    it("contexto stale (o vínculo não existe mais) é descartado e vai para /clinics", async () => {
       myClinicsMock.mockResolvedValue([]);
       localStorage.setItem(
         "clinic",
@@ -207,7 +207,7 @@ describe("stores/clinic", () => {
       );
 
       const store = await loadStore();
-      await expect(store.resolveClinicRoute()).resolves.toBe("/profile");
+      await expect(store.resolveClinicRoute()).resolves.toBe("/clinics");
       expect(store.state.activeContext).toBeNull();
       expect(localStorage.getItem("clinic")).toBeNull();
     });
@@ -248,7 +248,7 @@ describe("stores/clinic", () => {
       expect(selectClinicMock).not.toHaveBeenCalled();
     });
 
-    it("nenhum vínculo vai para /profile (perfil com aba de clínicas)", async () => {
+    it("nenhum vínculo vai para /clinics (criar a primeira clínica)", async () => {
       myClinicsMock.mockResolvedValue([]);
       selectClinicMock.mockResolvedValue({
         data: {
@@ -263,16 +263,16 @@ describe("stores/clinic", () => {
       });
 
       const store = await loadStore();
-      await expect(store.resolveClinicRoute()).resolves.toBe("/profile");
+      await expect(store.resolveClinicRoute()).resolves.toBe("/clinics");
       expect(store.state.selecting).toBe(false);
     });
 
-    it("auto-seleção falhando cai em /profile", async () => {
+    it("auto-seleção falhando cai em /clinics", async () => {
       myClinicsMock.mockResolvedValue([membership()]);
       selectClinicMock.mockRejectedValue(new Error("boom"));
 
       const store = await loadStore();
-      await expect(store.resolveClinicRoute()).resolves.toBe("/profile");
+      await expect(store.resolveClinicRoute()).resolves.toBe("/clinics");
       expect(store.state.activeContext).toBeNull();
     });
   });

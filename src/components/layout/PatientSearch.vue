@@ -37,7 +37,6 @@ function openPatient(value: unknown) {
     componentProps: { title: "Paciente", patient_id: value }
   }).onOk(() => {
     invalidate("patients");
-    invalidate("dashboard");
   });
 
   // A busca volta a ficar vazia para a próxima consulta.

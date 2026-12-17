@@ -70,21 +70,21 @@ describe("guards/resolveNavigationGuard", () => {
     ).toBeUndefined();
   });
 
-  it("rota tenant sem contexto de clínica é barrada para /profile", () => {
+  it("rota tenant sem contexto de clínica é barrada para /clinics", () => {
     expect(
       resolveNavigationGuard({
         path: "/patients",
         hasToken: true,
         hasClinicContext: false
       })
-    ).toBe("/profile");
+    ).toBe("/clinics");
     expect(
       resolveNavigationGuard({
         path: "/registrations/professionals",
         hasToken: true,
         hasClinicContext: false
       })
-    ).toBe("/profile");
+    ).toBe("/clinics");
   });
 
   it("rotas de conta (/profile, /clinics) ficam liberadas sem vínculo", () => {

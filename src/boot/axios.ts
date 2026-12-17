@@ -4,6 +4,7 @@ import httpClient from "@/services/http";
 import { reportBytes, startRequest, stopRequest } from "@/stores/global";
 import { useUserStore } from "@/stores/user";
 import { notifyClinicContextRequired } from "@/router/clinic-context-notify";
+import { NO_CLINIC_REDIRECT } from "@/router/guards";
 
 /*
  * O id da transferência precisa sobreviver do interceptor de request ao de
@@ -60,15 +61,15 @@ export default defineBoot(({ router }) => {
         const code = (error?.response?.data?.code as string) ?? "";
         if (
           code === "CLINIC_CONTEXT_REQUIRED" &&
-          router.currentRoute.value.path !== "/profile"
+          router.currentRoute.value.path !== NO_CLINIC_REDIRECT
         ) {
-          // Token de conta em endpoint que exige clínica ativa: volta ao
-          // perfil (com a aba de clínicas); o request segue rejeitado
-          // para o catch da página.
+          // Token de conta em endpoint que exige clínica ativa: volta à
+          // lista de clínicas; o request segue rejeitado para o catch da
+          // página.
           notifyClinicContextRequired();
           if (!isRedirecting) {
             isRedirecting = true;
-            void router.push("/profile").finally(() => {
+            void router.push(NO_CLINIC_REDIRECT).finally(() => {
               isRedirecting = false;
             });
           }

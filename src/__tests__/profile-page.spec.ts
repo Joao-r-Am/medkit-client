@@ -1,11 +1,28 @@
 import { flushPromises, mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { pushMock } from "@/__tests__/setup";
+import { reactive } from "vue";
 import { MembershipStatus } from "@/interfaces/clinic";
 
-const { myClinicsMock } = vi.hoisted(() => ({
-  myClinicsMock: vi.fn()
+type Query = Record<string, string>;
+
+const { myClinicsMock, holder, replaceMock, routerPushMock } = vi.hoisted(
+  () => ({
+    myClinicsMock: vi.fn(),
+    holder: { route: { path: "/profile", query: {} as Query } },
+    replaceMock: vi.fn(),
+    routerPushMock: vi.fn()
+  })
+);
+
+// A aba vive na URL (?tab=): o teste controla a query e o router.replace.
+vi.mock("vue-router", () => ({
+  useRoute: () => holder.route,
+  useRouter: () => ({
+    replace: replaceMock,
+    push: routerPushMock,
+    currentRoute: { value: holder.route }
+  })
 }));
 
 vi.mock("@/services", () => ({
@@ -49,14 +66,25 @@ async function mountPage() {
       stubs: {
         QCard: { template: "<div><slot /></div>", props: ["flat", "bordered"] },
         QTabs: {
-          template: "<div><slot /></div>",
-          props: ["noCaps", "align", "activeColor", "indicatorColor"]
+          template:
+            "<div @click=\"$event.target.dataset.tab && $emit('update:modelValue', $event.target.dataset.tab)\"><slot /></div>",
+          props: [
+            "modelValue",
+            "noCaps",
+            "align",
+            "activeColor",
+            "indicatorColor"
+          ],
+          emits: ["update:modelValue"]
         },
         QTab: {
           template:
-            '<button :data-test="name" @click="$emit(\'click\')">{{ label }}</button>',
-          props: ["name", "label"],
-          emits: ["click"]
+            '<button :data-test="name" :data-tab="name">{{ label }}</button>',
+          props: ["name", "label"]
+        },
+        QToggle: {
+          template: "<label>{{ label }}</label>",
+          props: ["modelValue", "label", "disable"]
         },
         QTabPanels: { template: "<div><slot /></div>", props: ["animated"] },
         QTabPanel: { template: "<div><slot /></div>", props: ["name"] },
@@ -99,13 +127,22 @@ describe("pages/profile", () => {
   beforeEach(() => {
     setActivePinia(createPinia());
     myClinicsMock.mockReset();
+    routerPushMock.mockReset();
+    holder.route = reactive({ path: "/profile", query: {} as Query });
+    replaceMock.mockReset();
+    replaceMock.mockImplementation((to: { query: Query }) => {
+      holder.route.query = to.query;
+    });
     localStorage.clear();
     localStorage.setItem(
       "user",
       JSON.stringify({
-        name: "Ana Souza",
+        name: "Ana",
+        lastname: "Souza",
         email: "ana@x.com",
-        cnpjf: "12345678901"
+        cnpjf: "12345678901",
+        phone: "11987654321",
+        created_at: "2026-11-03T12:00:00.000Z"
       })
     );
   });
@@ -123,10 +160,38 @@ describe("pages/profile", () => {
 
     const wrapper = await mountPage();
 
-    expect(wrapper.text()).toContain("Ana Souza");
+    expect(wrapper.find("h1").text()).toBe("Ana Souza");
     expect(wrapper.text()).toContain("ana@x.com");
-    expect(wrapper.text()).toContain("12345678901");
-    expect(wrapper.text()).toContain("Clínica Alpha");
+    expect(wrapper.text()).toContain("membro desde nov/2026");
+    // documento e telefone formatados
+    expect(wrapper.text()).toContain("123.456.789-01");
+    expect(wrapper.text()).toContain("(11) 98765-4321");
+    expect(
+      wrapper.find('[data-test="profile-active-clinic"]').text()
+    ).toContain("Clínica Alpha");
+    wrapper.unmount();
+  });
+
+  it("'Trocar de clínica' leva à lista de clínicas", async () => {
+    myClinicsMock.mockResolvedValue([]);
+    const wrapper = await mountPage();
+
+    await wrapper.find('[data-test="profile-switch-clinic"]').trigger("click");
+
+    expect(routerPushMock).toHaveBeenCalledWith("/clinics");
+    wrapper.unmount();
+  });
+
+  it("aba segurança mostra senha e sessões como 'Em breve'", async () => {
+    holder.route.query = { tab: "security" };
+    myClinicsMock.mockResolvedValue([]);
+    const wrapper = await mountPage();
+
+    expect(wrapper.text()).toContain("Alterar senha");
+    expect(wrapper.text()).toContain("Sessões conectadas");
+    expect(
+      wrapper.find(".mk-profile__security").findAll(".mk-soon-badge")
+    ).toHaveLength(2);
     wrapper.unmount();
   });
 
@@ -136,8 +201,13 @@ describe("pages/profile", () => {
     const wrapper = await mountPage();
     await flushPromises();
 
-    const clinicsTab = wrapper.find('[data-test="clinics"]');
-    await clinicsTab.trigger("click");
+    await wrapper.find('[data-test="clinics"]').trigger("click");
+    await flushPromises();
+    // a troca de aba vai para a URL
+    expect(replaceMock).toHaveBeenCalledWith({
+      path: "/profile",
+      query: { tab: "clinics" }
+    });
 
     expect(wrapper.text()).toContain("Clínica Alpha");
     expect(wrapper.text()).toContain("Minhas clínicas");
@@ -154,13 +224,14 @@ describe("pages/profile", () => {
     wrapper.unmount();
   });
 
-  it("clínica ativa aparece como '—' quando o usuário não tem vínculo", async () => {
+  it("sem clínica ativa o cartão avisa e oferece escolher uma", async () => {
     myClinicsMock.mockResolvedValue([]);
 
     const wrapper = await mountPage();
 
-    expect(wrapper.text()).toContain("Ana Souza");
-    expect(wrapper.text()).toContain("—");
+    const card = wrapper.find('[data-test="profile-active-clinic"]').text();
+    expect(card).toContain("Nenhuma clínica ativa");
+    expect(card).toContain("Escolher clínica");
     wrapper.unmount();
   });
 
@@ -170,7 +241,7 @@ describe("pages/profile", () => {
     const wrapper = await mountPage();
     await flushPromises();
 
-    expect(pushMock).not.toHaveBeenCalled();
+    expect(routerPushMock).not.toHaveBeenCalled();
     wrapper.unmount();
   });
 });

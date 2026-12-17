@@ -103,7 +103,6 @@ function openPatientModal(props: Record<string, unknown>) {
     componentProps: props
   }).onOk(() => {
     invalidate("patients");
-    invalidate("dashboard");
     void fetchPatients();
   });
 }
@@ -128,7 +127,6 @@ async function deletePatient(data: Record<string, unknown>) {
   try {
     await services.patients.destroy(String(data.id));
     invalidate("patients");
-    invalidate("dashboard");
     toasty.successToasty({
       title: "Paciente excluído com sucesso!",
       msg: "Sucesso"

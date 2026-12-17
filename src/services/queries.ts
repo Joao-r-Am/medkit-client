@@ -1,6 +1,19 @@
 import services from "./index";
 import { getWeekRange, toDateKey } from "@/utils/date";
 import type { WeekRange } from "@/utils/date";
+import type {
+  IAppointment,
+  IPatient,
+  IScheduleSlot
+} from "@/interfaces/models";
+import type { SchedulingInviteListItem } from "@/interfaces/scheduling-invite";
+import { MembershipStatus } from "@/interfaces/clinic";
+import type { DateRange } from "@/utils/dashboard";
+import {
+  isAgendaBlock,
+  normalizeAppointment,
+  withSnakeKeys
+} from "@/utils/api-shape";
 
 /*
  * Queries com cache curto.
@@ -230,21 +243,199 @@ export function loadAppointmentsPage(
   ]);
 }
 
-export function loadDashboard() {
-  return cached("dashboard", async () => {
-    const [patients, appointments] = await Promise.all([
-      services.patients.getAll().catch(error => {
-        if (isStaleError(error)) return [];
-        throw error;
-      }),
-      services.appointments.getAll().catch(error => {
-        if (isStaleError(error)) return [];
-        throw error;
-      })
-    ]);
+function dayBounds(day: Date): { from: Date; to: Date } {
+  const from = new Date(day);
+  from.setHours(0, 0, 0, 0);
+  const to = new Date(day);
+  to.setHours(23, 59, 59, 999);
+  return { from, to };
+}
 
-    return { patients: patients ?? [], appointments: appointments ?? [] };
+/**
+ * Agenda de um dia (Home), em ordem de horário. A chave começa com
+ * `appointments`: salvar um agendamento em qualquer tela invalida a Home.
+ */
+export function loadDayAppointments(day: Date = new Date()) {
+  const { from, to } = dayBounds(day);
+
+  return cached(`appointments:day:${toDateKey(day)}`, async () => {
+    const appointments = (
+      ((await services.appointments.getAll({
+        preload: APPOINTMENT_PRELOAD,
+        limit: 500,
+        dateFrom: from.toISOString(),
+        dateTo: to.toISOString()
+      })) ?? []) as unknown[]
+    ).map(normalizeAppointment);
+
+    return [...appointments].sort(
+      (a, b) =>
+        new Date(a.start_time).getTime() - new Date(b.start_time).getTime()
+    );
   });
+}
+
+/**
+ * Pacientes mais recentes e o total cadastrado (Home). Chave sob `patients`:
+ * criar/editar/excluir paciente já chama `invalidate("patients")`.
+ */
+export function loadRecentPatients(limit = 5) {
+  return cached(`patients:recent:${limit}`, async () => {
+    const { data, total } = await services.patients.getPage({ page: 1, limit });
+    return { items: data as IPatient[], total };
+  });
+}
+
+export type TeamSummary = { activeMembers: number; pendingInvites: number };
+
+/** Equipe ativa e convites pendentes da clínica (Home; exige `team.read`). */
+export function loadTeamSummary(clinicId: string) {
+  return cached(`team:summary:${clinicId}`, async (): Promise<TeamSummary> => {
+    const [members, invitations] = await Promise.all([
+      services.clinics.members(clinicId),
+      services.invitations.list(clinicId, "pending")
+    ]);
+    return {
+      activeMembers: members.filter(
+        member => member.status === MembershipStatus.ACTIVE
+      ).length,
+      // a API guarda convite expirado como "pending"
+      pendingInvites: invitations.filter(
+        invitation => new Date(invitation.expires_at).getTime() > Date.now()
+      ).length
+    };
+  });
+}
+
+// ============================================================
+// Dashboard da Home
+//
+// A API limita cada página a 100 itens (MAX_LIMIT em crud-query.ts) e ainda
+// não tem endpoint de agregação, então os números do dashboard saem de listas
+// percorridas página a página. Teto de MAX_PAGES para não pesar em clínicas
+// grandes: acima dele o resultado vem marcado como `truncated`.
+// ============================================================
+
+const PAGE_LIMIT = 100;
+const MAX_PAGES = 30;
+
+type PagedResponse<T> = {
+  data?: T[];
+  meta?: { total?: number; last_page?: number; lastPage?: number };
+};
+
+export type AllPages<T> = { items: T[]; truncated: boolean };
+
+async function fetchAllPages<T>(
+  fetchPage: (page: number) => Promise<PagedResponse<T>>
+): Promise<AllPages<T>> {
+  const first = await fetchPage(1);
+  const lastPage = Number(first.meta?.last_page ?? first.meta?.lastPage ?? 1);
+  const pages = Math.min(lastPage, MAX_PAGES);
+  const rest = await Promise.all(
+    Array.from({ length: Math.max(pages - 1, 0) }, (_, index) =>
+      fetchPage(index + 2)
+    )
+  );
+  return {
+    items: [first, ...rest].flatMap(page => page.data ?? []),
+    truncated: lastPage > MAX_PAGES
+  };
+}
+
+const rangeKey = (range: DateRange) =>
+  `${range.from.getTime()}:${range.to.getTime()}`;
+
+/**
+ * Todos os agendamentos com início no período (com profissional e serviço),
+ * já normalizados e sem os bloqueios de agenda.
+ */
+export function loadAppointmentsRange(range: DateRange) {
+  return cached(`appointments:range:${rangeKey(range)}`, async () => {
+    const result = await fetchAllPages<unknown>(page =>
+      services.appointments.getList({
+        page,
+        limit: PAGE_LIMIT,
+        preload: "professional,exam,procedure",
+        dateFrom: range.from.toISOString(),
+        dateTo: range.to.toISOString()
+      })
+    );
+    return {
+      truncated: result.truncated,
+      items: result.items
+        .map(normalizeAppointment)
+        .filter(appointment => !isAgendaBlock(appointment))
+    };
+  });
+}
+
+/** Só o total de agendamentos do período (uma request, lê `meta.total`). */
+export function countAppointments(range: DateRange) {
+  return cached(`appointments:count:${rangeKey(range)}`, async () => {
+    const response = (await services.appointments.getList({
+      page: 1,
+      limit: 1,
+      dateFrom: range.from.toISOString(),
+      dateTo: range.to.toISOString()
+    })) as PagedResponse<IAppointment>;
+    return Number(response.meta?.total ?? response.data?.length ?? 0);
+  });
+}
+
+/** Todos os horários livres cadastrados, com os agendamentos de cada um. */
+export function loadAllScheduleSlots() {
+  return cached("scheduleSlots:all", () =>
+    fetchAllPages<unknown>(page =>
+      services.scheduleSlots.getPage({ page, limit: PAGE_LIMIT })
+    ).then(result => ({
+      truncated: result.truncated,
+      items: result.items.map(slot => withSnakeKeys<IScheduleSlot>(slot))
+    }))
+  );
+}
+
+/**
+ * Pacientes criados desde `from` e o total da base. A API lista do mais novo
+ * para o mais antigo, então para de paginar ao passar de `from`.
+ */
+export function loadPatientsSince(from: Date) {
+  return cached(`patients:since:${toDateKey(from)}`, async () => {
+    const created: IPatient[] = [];
+    let total = 0;
+    for (let page = 1; page <= MAX_PAGES; page += 1) {
+      const result = await services.patients.getPage({
+        page,
+        limit: PAGE_LIMIT
+      });
+      const items = result.data.map(item => withSnakeKeys<IPatient>(item));
+      if (page === 1) total = result.total;
+      created.push(...items);
+      const oldest = items[items.length - 1]?.created_at;
+      if (
+        items.length < PAGE_LIMIT ||
+        !oldest ||
+        new Date(oldest).getTime() < from.getTime()
+      ) {
+        break;
+      }
+    }
+    return { created, total };
+  });
+}
+
+export function loadSchedulingInvites() {
+  return cached(
+    "schedulingInvites",
+    async () =>
+      ((await services.schedulingInvites.getAll()) ??
+        []) as SchedulingInviteListItem[]
+  );
+}
+
+/** Prefetch da Home: agenda do dia (o dashboard carrega ao montar). */
+export function loadHome() {
+  return loadDayAppointments();
 }
 
 /**
@@ -254,10 +445,7 @@ export function loadDashboard() {
  * salvar um agendamento também zera este cache.
  */
 export function loadTodayAppointmentsCount(now: Date = new Date()) {
-  const from = new Date(now);
-  from.setHours(0, 0, 0, 0);
-  const to = new Date(now);
-  to.setHours(23, 59, 59, 999);
+  const { from, to } = dayBounds(now);
 
   return cached(`appointments:today:${toDateKey(now)}`, async () => {
     const appointments = (await services.appointments.getAll({
@@ -306,7 +494,7 @@ export function loadExams() {
 // ============================================================
 
 const ROUTE_PREFETCH: Record<string, () => Promise<unknown>> = {
-  "/": loadDashboard,
+  "/": loadHome,
   "/appointments": () =>
     loadAppointmentsPage(defaultAppointmentFilters(), getWeekRange()),
   "/patients": loadPatients,

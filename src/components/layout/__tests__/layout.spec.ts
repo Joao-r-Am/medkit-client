@@ -136,7 +136,8 @@ beforeEach(() => {
     "professionals.read",
     "procedures.read",
     "exams.read",
-    "team.read"
+    "team.read",
+    "clinic.read"
   ];
 });
 

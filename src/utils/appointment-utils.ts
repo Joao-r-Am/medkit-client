@@ -13,7 +13,8 @@ const statusTones: Record<string, StatusTone> = {
   SCHEDULED: { bg: "#EAF0F4", text: "#2A5570", dot: "#2E5A7A" },
   CONFIRMED: { bg: "#E4EDE4", text: "#2E4F38", dot: "#3B6246" },
   COMPLETED: { bg: "#EDE3D2", text: "#4A3B33", dot: "#8A7256" },
-  CANCELLED: { bg: "#F8E6E1", text: "#8E3322", dot: "#A33B28" }
+  CANCELLED: { bg: "#F8E6E1", text: "#8E3322", dot: "#A33B28" },
+  NO_SHOW: { bg: "#F8EDD6", text: "#6E500F", dot: "#8A6516" }
 };
 
 const neutralTone: StatusTone = {
@@ -26,15 +27,22 @@ const statusLabelsMap: Record<string, string> = {
   SCHEDULED: "Agendado",
   CONFIRMED: "Confirmado",
   COMPLETED: "Concluído",
-  CANCELLED: "Cancelado"
+  CANCELLED: "Cancelado",
+  NO_SHOW: "Não compareceu"
 };
 
+// O legado grava status em minúsculas (`cancelled`, `no_show`).
+const statusKey = (status: string) =>
+  String(status ?? "")
+    .trim()
+    .toUpperCase();
+
 export function statusTone(status: string): StatusTone {
-  return statusTones[status] ?? neutralTone;
+  return statusTones[statusKey(status)] ?? neutralTone;
 }
 
 export function statusLabel(status: string) {
-  return statusLabelsMap[status] ?? status;
+  return statusLabelsMap[statusKey(status)] ?? status;
 }
 
 export function serviceLabel(appointment: {

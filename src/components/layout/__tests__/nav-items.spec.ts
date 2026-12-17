@@ -12,7 +12,9 @@ const allow =
 
 describe("nav-items", () => {
   it("agrupa os itens visíveis e some com grupos vazios", () => {
-    const sections = groupedNavItems(allow("patients.read", "exams.read"));
+    const sections = groupedNavItems(
+      allow("patients.read", "exams.read", "clinic.read")
+    );
 
     expect(sections.map(section => section.label)).toEqual([
       "",
@@ -24,17 +26,18 @@ describe("nav-items", () => {
       "Pacientes"
     ]);
     expect(sections[1]!.items.map(item => item.label)).toEqual(["Exames"]);
-    // Configurações não exige permissão
+    // Configurações exige `clinic.read` (todos os papéis do sistema têm)
     expect(sections[2]!.items.map(item => item.label)).toEqual([
       "Configurações"
     ]);
+    expect(sections[2]!.items[0]!.to).toBe("/settings");
   });
 
-  it("sem permissão nenhuma sobra Home e Configurações", () => {
+  it("sem permissão nenhuma sobra só a Home", () => {
     const labels = groupedNavItems(() => false).flatMap(section =>
       section.items.map(item => item.label)
     );
-    expect(labels).toEqual(["Home", "Configurações"]);
+    expect(labels).toEqual(["Home"]);
   });
 
   it("acha o item pela rota (sub-rota conta, '/' só exato)", () => {

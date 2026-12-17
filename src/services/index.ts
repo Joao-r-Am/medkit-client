@@ -1,5 +1,4 @@
 import AuthService from "./auth";
-import UserService from "./users";
 import PatientService from "./patients";
 import AppointmentService from "./appointments";
 import ProfessionalService from "./professionals";
@@ -13,7 +12,6 @@ import InvitationsService from "./invitations";
 
 export default {
   auth: AuthService,
-  users: UserService,
   patients: PatientService,
   appointments: AppointmentService,
   professionals: ProfessionalService,

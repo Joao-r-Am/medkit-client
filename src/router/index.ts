@@ -6,7 +6,7 @@ import {
   createWebHashHistory,
   createWebHistory
 } from "vue-router";
-import { resolveNavigationGuard } from "./guards";
+import { NO_CLINIC_REDIRECT, resolveNavigationGuard } from "./guards";
 import { notifyClinicContextRequired } from "./clinic-context-notify";
 
 /*
@@ -43,8 +43,8 @@ export default defineRouter((/* { store, ssrContext } */) => {
       hasClinicContext: Boolean(window.localStorage.getItem("clinic"))
     });
 
-    if (redirectPath === "/profile" && to.path !== "/profile") {
-      // Tela que exige clínica ativa: avisa antes de levar ao perfil.
+    if (redirectPath === NO_CLINIC_REDIRECT && to.path !== NO_CLINIC_REDIRECT) {
+      // Tela que exige clínica ativa: avisa antes de levar à lista de clínicas.
       notifyClinicContextRequired();
     }
 

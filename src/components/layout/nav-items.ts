@@ -69,13 +69,12 @@ export const NAV_ITEMS: NavItem[] = [
     permission: "team.read"
   },
   {
-    // Até a tela de Configurações da clínica existir (Fase 4 do redesign),
-    // o item leva às credenciais/chave de API.
-    to: "/credentials",
+    to: "/settings",
     label: "Configurações",
     shortLabel: "Ajustes",
     icon: "sym_o_settings",
-    group: "clinic"
+    group: "clinic",
+    permission: "clinic.read"
   }
 ];
 

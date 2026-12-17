@@ -54,8 +54,8 @@ describe("useNavigate — navegação imediata", () => {
     vi.mocked(prefetchRoute).mockRejectedValue(new Error("offline"));
 
     const { navigate } = useNavigate();
-    navigate("/credentials");
+    navigate("/settings");
 
-    expect(pushMock).toHaveBeenCalledWith("/credentials");
+    expect(pushMock).toHaveBeenCalledWith("/settings");
   });
 });

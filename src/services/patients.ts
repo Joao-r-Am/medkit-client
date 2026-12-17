@@ -29,6 +29,27 @@ export default {
     return data;
   },
 
+  /** Página com o total (`meta.total` do paginador da API). */
+  getPage: async ({
+    page = 1,
+    limit = 5
+  }: {
+    page?: number;
+    limit?: number;
+  }) => {
+    const response = await httpClient.get("/patients", {
+      params: { page, limit }
+    });
+    const { data, meta } = response.data as {
+      data: unknown[];
+      meta?: { total?: number };
+    };
+    return {
+      data: data ?? [],
+      total: Number(meta?.total ?? data?.length ?? 0)
+    };
+  },
+
   getSummary: async () => {
     const response = await httpClient.get("/patients/");
     const { data } = response.data;

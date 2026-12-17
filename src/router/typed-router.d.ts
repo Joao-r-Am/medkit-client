@@ -73,13 +73,6 @@ declare module 'vue-router/auto-routes' {
       Record<never, never>,
       | never
     >,
-    '/credentials': RouteRecordInfo<
-      '/credentials',
-      '/credentials',
-      Record<never, never>,
-      Record<never, never>,
-      | never
-    >,
     '/login': RouteRecordInfo<
       '/login',
       '/login',
@@ -118,6 +111,13 @@ declare module 'vue-router/auto-routes' {
     '/registrations/professionals': RouteRecordInfo<
       '/registrations/professionals',
       '/registrations/professionals',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
+    '/settings': RouteRecordInfo<
+      '/settings',
+      '/settings',
       Record<never, never>,
       Record<never, never>,
       | never
@@ -197,14 +197,6 @@ declare module 'vue-router/auto-routes' {
       pathParamNames:
         | never
     }
-    'src/pages/credentials.vue': {
-      routes:
-        | '/credentials'
-      views:
-        | never
-      pathParamNames:
-        | never
-    }
     'src/pages/login.vue': {
       routes:
         | '/login'
@@ -248,6 +240,14 @@ declare module 'vue-router/auto-routes' {
     'src/pages/registrations/professionals.vue': {
       routes:
         | '/registrations/professionals'
+      views:
+        | never
+      pathParamNames:
+        | never
+    }
+    'src/pages/settings.vue': {
+      routes:
+        | '/settings'
       views:
         | never
       pathParamNames:

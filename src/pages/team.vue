@@ -193,6 +193,7 @@ import AppLayout from "@/components/layout/AppLayout.vue";
 import InviteDialog from "@/components/team/InviteDialog.vue";
 import services from "@/services";
 import { subscribe } from "@/services/clinic-lifecycle";
+import { invalidate } from "@/services/queries";
 import { useClinicStore } from "@/stores/clinic";
 import { errorCodeOf, errorStatusOf } from "@/utils/api-error";
 import { formatDate } from "@/utils/date";
@@ -279,6 +280,8 @@ async function loadInvitations(): Promise<void> {
 
   loading.value = true;
   error.value = null;
+  // Recarregar aqui sempre segue uma mudança: o resumo da Home fica velho.
+  invalidate("team");
   try {
     invitations.value = await services.invitations.list(clinicId);
   } catch (err) {

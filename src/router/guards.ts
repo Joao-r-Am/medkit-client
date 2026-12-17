@@ -12,6 +12,9 @@ export const PUBLIC_PREFIXES = ["/to-schedule/"];
  */
 export const NO_CLINIC_PATHS = ["/clinics", "/profile"];
 
+/** Para onde vai quem está logado sem clínica ativa: escolher ou criar uma. */
+export const NO_CLINIC_REDIRECT = "/clinics";
+
 export type NavigationGuardInput = {
   path: string;
   hasToken: boolean;
@@ -48,9 +51,9 @@ export function resolveNavigationGuard({
   }
 
   // Sem contexto de clínica, o usuário só acessa as rotas de conta
-  // (lista de clínicas e perfil, com a aba de criação de clínica).
+  // (lista de clínicas e perfil) e cai na lista para escolher ou criar uma.
   if (hasToken && !hasClinicContext && !NO_CLINIC_PATHS.includes(path)) {
-    return "/profile";
+    return NO_CLINIC_REDIRECT;
   }
 
   return undefined;
