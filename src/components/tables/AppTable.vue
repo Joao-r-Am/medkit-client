@@ -320,6 +320,15 @@ defineExpose({
     overflow-wrap: anywhere;
   }
 
+  // Colunas curtas (código, duração, tags…) ficam numa linha só: sem isso o
+  // `overflow-wrap: anywhere` parte um código TUSS no meio e a linha cresce.
+  // Uso na página: `classes: "app-table__nowrap"` (+ headerClasses) na coluna.
+  :deep(.q-table th.app-table__nowrap),
+  :deep(.q-table td.app-table__nowrap) {
+    white-space: nowrap;
+    overflow-wrap: normal;
+  }
+
   // Coluna de ações: só a largura dos botões, sempre lado a lado
   :deep(.app-table__actions) {
     width: 1%;

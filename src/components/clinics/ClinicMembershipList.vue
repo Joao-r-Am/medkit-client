@@ -1,124 +1,127 @@
 <template>
-  <div class="column full-width">
+  <div class="mk-memberships">
     <q-banner
       v-if="selectionPending"
-      class="q-mb-md rounded-borders"
+      class="mk-memberships__banner"
       data-test="selection-pending"
     >
       <template #avatar>
-        <q-icon name="swipe_right" color="primary" />
+        <q-icon name="sym_o_touch_app" color="primary" size="24px" />
       </template>
-      <p class="text-body2 q-my-none">
-        Selecione uma das suas clínicas ativas para continuar.
-      </p>
+      Selecione uma das suas clínicas ativas para continuar.
     </q-banner>
 
-    <div v-if="clinicStore.state.loading" class="column q-gutter-md">
-      <q-card v-for="n in 2" :key="n" flat bordered class="q-pa-md">
-        <q-skeleton type="text" width="40%" height="24px" />
-        <q-skeleton type="text" width="25%" height="16px" class="q-mt-sm" />
-      </q-card>
+    <div v-if="clinicStore.state.loading" class="mk-memberships__grid">
+      <div v-for="n in 2" :key="n" class="mk-clinic-card">
+        <q-skeleton type="QAvatar" size="48px" />
+        <q-skeleton type="text" width="60%" height="24px" />
+        <q-skeleton type="text" width="40%" height="16px" />
+      </div>
     </div>
 
-    <q-card v-else-if="clinicStore.state.error" flat bordered class="q-pa-xl">
-      <div class="column items-center q-gutter-md">
-        <q-icon name="error_outline" size="48px" color="negative" />
-        <p class="text-body1 text-grey-8">
-          {{ clinicStore.state.error }}
-        </p>
-        <q-btn
-          unelevated
-          no-caps
-          color="primary"
-          label="Tentar novamente"
-          @click="reload"
-        />
-      </div>
-    </q-card>
+    <div
+      v-else-if="clinicStore.state.error"
+      class="mk-memberships__state mk-surface"
+    >
+      <q-icon name="sym_o_error" size="40px" color="negative" />
+      <p>{{ clinicStore.state.error }}</p>
+      <q-btn color="primary" label="Tentar novamente" @click="reload" />
+    </div>
 
     <div
       v-else-if="clinicStore.state.memberships.length === 0"
-      class="column items-center q-py-xl q-gutter-md"
+      class="mk-memberships__state mk-surface"
     >
-      <q-icon name="business" size="64px" color="grey-5" />
-      <h2 class="text-h6 text-weight-bolder text-grey-8">
-        Nenhuma clínica vinculada
-      </h2>
-      <p class="text-body1 text-grey-7 text-center" style="max-width: 420px">
+      <q-icon name="sym_o_domain_add" size="48px" class="text-muted" />
+      <h2>Nenhuma clínica vinculada</h2>
+      <p>
         Você ainda não faz parte de nenhuma clínica. Crie a sua agora e convide
         a equipe depois — ou aguarde um convite da clínica em que você
         participa.
       </p>
       <q-btn
-        unelevated
-        no-caps
         color="primary"
-        icon="add_business"
+        icon="sym_o_add_business"
         label="Criar minha clínica"
         data-test="empty-create-clinic"
         @click="emit('create')"
       />
     </div>
 
-    <div v-else class="column q-gutter-md">
-      <q-card
+    <div v-else class="mk-memberships__grid">
+      <article
         v-for="membership in clinicStore.state.memberships"
         :key="membership.membership_id"
-        flat
-        bordered
-        class="q-pa-md"
+        class="mk-clinic-card"
+        :class="{ 'mk-clinic-card--current': isActiveMember(membership) }"
         :data-test="`membership-${membership.membership_id}`"
       >
-        <div class="row items-center justify-between q-gutter-sm">
-          <div class="column">
-            <span class="text-h6 text-weight-bolder text-grey-8">
-              {{ membership.clinic?.name ?? "Clínica" }}
-            </span>
+        <div class="mk-clinic-card__head">
+          <AvatarInitials
+            :name="clinicName(membership)"
+            :size="48"
+            shape="square"
+            variant="sage"
+          />
+          <div class="mk-clinic-card__identity">
+            <h2 class="mk-clinic-card__name">{{ clinicName(membership) }}</h2>
             <span
               v-if="membership.clinic?.cnpjf"
-              class="text-caption text-grey-7"
+              class="mk-clinic-card__cnpj mk-num"
             >
-              CNPJ {{ membership.clinic.cnpjf }}
+              CNPJ {{ formatDocument(membership.clinic.cnpjf) }}
             </span>
           </div>
-
-          <div class="row items-center q-gutter-sm">
-            <q-chip
-              :color="statusColor(membership.status)"
-              text-color="white"
-              dense
-              no-caps
-            >
-              {{ statusLabel(membership.status) }}
-            </q-chip>
-            <q-chip
-              v-for="role in membership.roles"
-              :key="role.id"
-              outline
-              color="primary"
-              dense
-              no-caps
-            >
-              {{ roleLabel(role.name) }}
-            </q-chip>
-            <q-btn
-              v-if="membership.status === MembershipStatus.ACTIVE"
-              :outline="!isActiveMember(membership)"
-              unelevated
-              no-caps
-              :color="isActiveMember(membership) ? 'positive' : 'primary'"
-              :icon="isActiveMember(membership) ? 'check_circle' : undefined"
-              :label="isActiveMember(membership) ? 'Clínica ativa' : 'Entrar'"
-              :disable="selectingMembership === membership.membership_id"
-              @click="selectMembership(membership)"
-            />
-          </div>
         </div>
-      </q-card>
 
-      <p class="text-caption text-grey-6">
-        {{ membershipsCountLabel }}
-      </p>
+        <div class="mk-clinic-card__tags">
+          <span
+            class="mk-pill"
+            :class="statusPillClass(membership.status)"
+            data-test="membership-status"
+          >
+            {{ statusLabel(membership.status) }}
+          </span>
+          <RoleTag
+            v-for="role in membership.roles"
+            :key="role.id"
+            :role="role.name"
+          />
+        </div>
+
+        <div class="mk-clinic-card__actions">
+          <q-btn
+            v-if="isActiveMember(membership)"
+            class="mk-btn-secondary"
+            icon="sym_o_check_circle"
+            label="Clínica ativa"
+            data-test="go-to-active"
+            @click="router.push('/')"
+          />
+          <q-btn
+            v-else-if="membership.status === MembershipStatus.ACTIVE"
+            color="primary"
+            label="Entrar"
+            icon-right="sym_o_arrow_forward"
+            :loading="selectingMembership === membership.membership_id"
+            :disable="selectingMembership !== null"
+            @click="selectMembership(membership)"
+          />
+        </div>
+      </article>
+
+      <button
+        type="button"
+        class="mk-clinic-card mk-clinic-card--new"
+        data-test="card-create-clinic"
+        @click="emit('create')"
+      >
+        <q-icon name="sym_o_add" size="28px" />
+        <span class="mk-clinic-card__name">Abrir mais uma clínica</span>
+        <span class="mk-clinic-card__hint">
+          Começamos pelo CNPJ e preenchemos o endereço para você conferir.
+        </span>
+      </button>
     </div>
   </div>
 </template>
@@ -129,7 +132,9 @@ import { useQuasar } from "quasar";
 import { useRouter } from "vue-router";
 import { useClinicStore } from "@/stores/clinic";
 import { IMyClinic, MembershipStatus } from "@/interfaces/clinic";
-import { roleLabel } from "@/utils/roles";
+import AvatarInitials from "@/components/ui/AvatarInitials.vue";
+import RoleTag from "@/components/ui/RoleTag.vue";
+import { formatDocument } from "@/utils/validators";
 
 defineOptions({ name: "ClinicMembershipList" });
 
@@ -151,10 +156,9 @@ const selectionPending = computed(() => {
   return !activeId && clinicStore.activeMemberships().length > 1;
 });
 
-const membershipsCountLabel = computed(() => {
-  const count = clinicStore.state.memberships.length;
-  return count === 1 ? "1 vínculo" : `${count} vínculos`;
-});
+function clinicName(membership: IMyClinic): string {
+  return membership.clinic?.clinic_name || membership.clinic?.name || "Clínica";
+}
 
 function isActiveMember(membership: IMyClinic): boolean {
   return (
@@ -188,14 +192,134 @@ function reload(): void {
 }
 
 function statusLabel(status: MembershipStatus): string {
-  if (status === MembershipStatus.ACTIVE) return "Ativo";
-  if (status === MembershipStatus.SUSPENDED) return "Suspenso";
-  return "Removido";
+  if (status === MembershipStatus.ACTIVE) return "Ativa";
+  if (status === MembershipStatus.SUSPENDED) return "Suspensa";
+  return "Removida";
 }
 
-function statusColor(status: MembershipStatus): string {
-  if (status === MembershipStatus.ACTIVE) return "positive";
-  if (status === MembershipStatus.SUSPENDED) return "warning";
-  return "negative";
+function statusPillClass(status: MembershipStatus): string {
+  if (status === MembershipStatus.ACTIVE) return "mk-pill--sage";
+  if (status === MembershipStatus.SUSPENDED) return "mk-pill--amber";
+  return "mk-pill--tile";
 }
 </script>
+
+<style scoped lang="scss">
+.mk-memberships {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.mk-memberships__banner {
+  border-radius: var(--mk-radius-md);
+  background: var(--mk-sage-soft);
+  color: #2e4f38;
+  font-weight: 600;
+}
+
+.mk-memberships__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr));
+  gap: 16px;
+}
+
+.mk-memberships__state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 48px 24px;
+  text-align: center;
+
+  h2 {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--mk-ink);
+  }
+
+  p {
+    margin: 0;
+    max-width: 440px;
+    font-size: 15px;
+    line-height: 1.55;
+    color: var(--mk-graphite);
+  }
+}
+
+.mk-clinic-card {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 22px;
+  border-radius: 18px;
+  background: #fff;
+  border: 1px solid #ede3d2;
+  text-align: left;
+
+  &--current {
+    border-color: var(--mk-sage);
+    box-shadow: 0 0 0 1px var(--mk-sage);
+  }
+
+  &--new {
+    align-items: flex-start;
+    justify-content: center;
+    gap: 8px;
+    border: 1.5px dashed var(--mk-field);
+    background: transparent;
+    color: var(--mk-sage-dark);
+    font: inherit;
+    cursor: pointer;
+    transition: background-color 0.15s;
+
+    &:hover {
+      background: var(--mk-sand);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--mk-sage);
+      outline-offset: 2px;
+    }
+  }
+}
+
+.mk-clinic-card__head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.mk-clinic-card__identity {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.mk-clinic-card__name {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--mk-ink);
+}
+
+.mk-clinic-card__cnpj,
+.mk-clinic-card__hint {
+  font-size: 13px;
+  color: var(--mk-muted);
+}
+
+.mk-clinic-card__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.mk-clinic-card__actions {
+  margin-top: auto;
+  display: flex;
+  justify-content: flex-end;
+}
+</style>

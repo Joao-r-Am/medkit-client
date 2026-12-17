@@ -26,10 +26,12 @@ function createWrapper() {
         },
         QInput: {
           template:
-            '<div><label v-if="label">{{ label }}</label><input :value="modelValue" @input="$emit(\'update:model-value\', $event.target.value)" /></div>',
+            '<div><label v-if="label">{{ label }}</label><input :value="modelValue" @input="$emit(\'update:model-value\', $event.target.value)" /><span v-if="error" data-test="field-error">{{ errorMessage }}</span></div>',
           props: [
             "modelValue",
             "label",
+            "error",
+            "errorMessage",
             "outlined",
             "dense",
             "rules",
@@ -111,12 +113,14 @@ describe("LoginForm", () => {
   describe("Renderização", () => {
     it("renderiza o título principal", () => {
       const wrapper = createWrapper();
-      expect(wrapper.find("h1").text()).toBe("Bem-vindo(a) de volta");
+      expect(wrapper.find("h1").text()).toBe("Acesse sua conta");
     });
 
     it("renderiza subtítulo no step de identificação", () => {
       const wrapper = createWrapper();
-      expect(wrapper.find("p").text()).toBe("Acesse o painel da sua clínica.");
+      expect(wrapper.find("p").text()).toBe(
+        "Comece pelo e-mail ou CPF cadastrado."
+      );
     });
 
     it("renderiza label do campo de identificação", () => {
@@ -135,7 +139,8 @@ describe("LoginForm", () => {
       const wrapper = createWrapper();
       await advanceToPasswordStep(wrapper);
 
-      expect(wrapper.text()).toContain("Digite sua senha para continuar");
+      expect(wrapper.find("h1").text()).toBe("Digite sua senha");
+      expect(wrapper.text()).toContain("Só mais um passo para entrar.");
       expect(wrapper.text()).toContain("Senha");
       expect(wrapper.text()).toContain("Entrar");
     });
@@ -367,6 +372,21 @@ describe("LoginForm", () => {
           message: "E-mail/CPF-CNPJ ou senha inválidos"
         })
       );
+      expect(wrapper.find('[data-test="field-error"]').text()).toBe(
+        "E-mail/CPF-CNPJ ou senha inválidos."
+      );
+    });
+
+    it("erro de senha some quando o usuário volta a digitar", async () => {
+      loginMock.mockRejectedValue({ status: 401, data: {} });
+
+      const wrapper = createWrapper();
+      await advanceToPasswordStep(wrapper);
+      await submitPassword(wrapper);
+      expect(wrapper.find('[data-test="field-error"]').exists()).toBe(true);
+
+      await wrapper.findAll("input")[0]!.setValue("outra");
+      expect(wrapper.find('[data-test="field-error"]').exists()).toBe(false);
     });
 
     it("notifica warning para erro 400 no login", async () => {
@@ -416,18 +436,35 @@ describe("LoginForm", () => {
   });
 
   describe("Navegação entre steps", () => {
-    it("volta para step de identificação ao clicar 'Trocar conta'", async () => {
+    it("volta para step de identificação ao clicar 'Trocar'", async () => {
       const wrapper = createWrapper();
       await advanceToPasswordStep(wrapper);
 
-      expect(wrapper.text()).toContain("Trocar conta");
-
       const buttons = wrapper.findAll("button");
-      const backButton = buttons.find(b => b.text().includes("Trocar conta"));
+      const backButton = buttons.find(b => b.text() === "Trocar");
       await backButton!.trigger("click");
 
       expect(wrapper.text()).toContain("E-mail ou CPF/CNPJ");
-      expect(wrapper.text()).toContain("Acesse o painel da sua clínica");
+      expect(wrapper.text()).toContain("Comece pelo e-mail ou CPF cadastrado");
+    });
+
+    it("botão Voltar também retorna à identificação", async () => {
+      const wrapper = createWrapper();
+      await advanceToPasswordStep(wrapper);
+
+      const backButton = wrapper
+        .findAll("button")
+        .find(b => b.text() === "Voltar");
+      await backButton!.trigger("click");
+
+      expect(wrapper.find("h1").text()).toBe("Acesse sua conta");
+    });
+
+    it("link do convite pede a aba de criar conta", async () => {
+      const wrapper = createWrapper();
+      await wrapper.find('[data-test="go-create-account"]').trigger("click");
+
+      expect(wrapper.emitted("create-account")).toHaveLength(1);
     });
 
     it("limpa campo de senha ao voltar", async () => {
@@ -439,7 +476,7 @@ describe("LoginForm", () => {
       await passwordInput.trigger("input");
 
       const buttons = wrapper.findAll("button");
-      const backButton = buttons.find(b => b.text().includes("Trocar conta"));
+      const backButton = buttons.find(b => b.text() === "Trocar");
       await backButton!.trigger("click");
 
       const newInputs = wrapper.findAll("input");

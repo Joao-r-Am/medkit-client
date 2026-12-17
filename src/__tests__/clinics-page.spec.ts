@@ -4,8 +4,17 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { notifyMock, pushMock, selectClinicMock } from "@/__tests__/setup";
 import { MembershipStatus } from "@/interfaces/clinic";
 
-const { myClinicsMock } = vi.hoisted(() => ({
-  myClinicsMock: vi.fn()
+const { myClinicsMock, currentUser } = vi.hoisted(() => ({
+  myClinicsMock: vi.fn(),
+  currentUser: {} as Record<string, unknown>
+}));
+
+// Saudação e rodapé leem nome e e-mail do usuário logado.
+vi.mock("@/stores/user", () => ({
+  useUserStore: () => ({
+    state: { currentUser },
+    cleanCurrentUser: vi.fn()
+  })
 }));
 
 // O setup global mocka o store; a página usa o store real.
@@ -17,13 +26,6 @@ vi.mock("@/services", () => ({
   default: {
     clinics: { myClinics: myClinicsMock },
     auth: { selectClinic: selectClinicMock }
-  }
-}));
-
-vi.mock("@/components/layout/AppLayout.vue", () => ({
-  default: {
-    template: "<div><slot /></div>",
-    props: ["title"]
   }
 }));
 
@@ -56,7 +58,11 @@ async function mountPage() {
           template: '<div data-testid="skeleton" />',
           props: ["type", "width", "height"]
         },
-        QTooltip: { template: "<span><slot /></span>" }
+        QTooltip: { template: "<span><slot /></span>" },
+        CreateClinicDialog: {
+          props: ["modelValue"],
+          template: '<div v-if="modelValue" data-test="create-clinic-dialog" />'
+        }
       }
     }
   });
@@ -78,6 +84,7 @@ describe("pages/clinics", () => {
     myClinicsMock.mockReset();
     selectClinicMock.mockReset();
     localStorage.clear();
+    for (const key of Object.keys(currentUser)) delete currentUser[key];
   });
 
   it("mostra skeletons enquanto carrega", async () => {
@@ -112,10 +119,78 @@ describe("pages/clinics", () => {
 
     expect(wrapper.text()).toContain("Clínica Alpha");
     expect(wrapper.text()).toContain("Clínica Beta");
-    expect(wrapper.text()).toContain("Ativo");
-    expect(wrapper.text()).toContain("Suspenso");
+    const statuses = wrapper
+      .findAll('[data-test="membership-status"]')
+      .map(node => node.text());
+    expect(statuses).toEqual(["Ativa", "Suspensa"]);
     expect(wrapper.text()).toContain("Proprietário");
-    expect(wrapper.text()).toContain("2 vínculos");
+    expect(wrapper.text()).toContain("CNPJ 12.345.678/0001-90");
+    // vínculo suspenso não tem botão de entrar
+    expect(
+      wrapper.find('[data-test="membership-m-Clínica Beta"]').text()
+    ).not.toContain("Entrar");
+    wrapper.unmount();
+  });
+
+  it("cumprimenta pelo primeiro nome e mostra o e-mail para convites", async () => {
+    currentUser.name = "Maria Silva";
+    currentUser.email = "maria@clinica.com";
+    myClinicsMock.mockResolvedValue([membership("Clínica Alpha")]);
+
+    const wrapper = await mountPage();
+    await flushPromises();
+
+    expect(wrapper.find("h1").text()).toBe("Olá, Maria");
+    expect(wrapper.text()).toContain("maria@clinica.com");
+    wrapper.unmount();
+  });
+
+  it("sem nome cadastrado a saudação fica só 'Olá'", async () => {
+    myClinicsMock.mockResolvedValue([]);
+
+    const wrapper = await mountPage();
+    await flushPromises();
+
+    expect(wrapper.find("h1").text()).toBe("Olá");
+    wrapper.unmount();
+  });
+
+  it("'Voltar ao painel' só aparece com clínica ativa", async () => {
+    myClinicsMock.mockResolvedValue([membership("Clínica Alpha")]);
+
+    const wrapper = await mountPage();
+    await flushPromises();
+    expect(wrapper.find('[data-test="back-to-app"]').exists()).toBe(false);
+    wrapper.unmount();
+
+    const { useClinicStore } = await import("@/stores/clinic");
+    useClinicStore().state.activeContext = {
+      membership_id: "m-Clínica Alpha",
+      clinic: { id: "c-Clínica Alpha", name: "Clínica Alpha" }
+    } as never;
+
+    const withClinic = await mountPage();
+    await flushPromises();
+    expect(withClinic.find('[data-test="back-to-app"]').exists()).toBe(true);
+    // a clínica atual aparece como ativa, sem botão de entrar
+    expect(withClinic.find('[data-test="go-to-active"]').exists()).toBe(true);
+    withClinic.unmount();
+  });
+
+  it("cartão 'Abrir mais uma clínica' abre o diálogo de criação", async () => {
+    myClinicsMock.mockResolvedValue([membership("Clínica Alpha")]);
+
+    const wrapper = await mountPage();
+    await flushPromises();
+    expect(wrapper.find('[data-test="create-clinic-dialog"]').exists()).toBe(
+      false
+    );
+
+    await wrapper.find('[data-test="card-create-clinic"]').trigger("click");
+
+    expect(wrapper.find('[data-test="create-clinic-dialog"]').exists()).toBe(
+      true
+    );
     wrapper.unmount();
   });
 

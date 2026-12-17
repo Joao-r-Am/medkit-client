@@ -74,7 +74,7 @@ function createWrapper(pinia: Pinia) {
         },
         QBtn: {
           template:
-            '<button :disabled="disabled" :data-test="label" @click="$emit(\'click\')">{{ label }}</button>',
+            '<button :disabled="disable" :data-test="label" @click="$emit(\'click\')">{{ label }}</button>',
           props: [
             "label",
             "icon",
@@ -84,7 +84,7 @@ function createWrapper(pinia: Pinia) {
             "flat",
             "color",
             "loading",
-            "disabled"
+            "disable"
           ],
           emits: ["click"]
         },
@@ -124,11 +124,13 @@ describe("components/clinics/CreateClinicDialog", () => {
     await flushPromises();
 
     // CNPJ é o primeiro campo do form de criação
-    const allDataTests = wrapper
+    const firstField = wrapper
       .findAll("[data-test]")
-      .map(node => node.attributes()["data-test"]);
-    expect(allDataTests.filter(Boolean)[0]).toBe("create-clinic-cnpj");
-    expect(wrapper.text()).toContain("buscamos os dados da empresa");
+      .map(node => node.attributes()["data-test"] ?? "")
+      .find(name => name.startsWith("create-clinic-"));
+    expect(firstField).toBe("create-clinic-cnpj");
+    expect(wrapper.text()).toContain("buscamos os dados para você conferir");
+    expect(wrapper.text()).toContain("Você entra como proprietário");
     wrapper.unmount();
   });
 
@@ -160,15 +162,26 @@ describe("components/clinics/CreateClinicDialog", () => {
     await flushPromises();
 
     expect(lookupCnpjMock).toHaveBeenCalledWith("12345678000195");
-    expect(notifyMock).toHaveBeenCalledWith(
-      expect.objectContaining({ type: "info" })
+    expect(findLabeled(wrapper, "lookup-found").text()).toContain(
+      "Dados encontrados na Receita"
     );
 
     const nameInput = findLabeled(wrapper, "create-clinic-name").find("input")!;
     const emailInput = findLabeled(wrapper, "create-clinic-email").find(
       "input"
     )!;
-    const streetInput = findLabeled(wrapper, "Rua/Logradouro").find("input")!;
+    const streetInput = findLabeled(wrapper, "create-clinic-street").find(
+      "input"
+    )!;
+    const phoneInput = findLabeled(wrapper, "create-clinic-phone").find(
+      "input"
+    )!;
+    const zipInput = findLabeled(wrapper, "create-clinic-zip").find("input")!;
+    // telefone e CEP da Receita chegam já com máscara
+    expect((phoneInput.element as HTMLInputElement).value).toBe(
+      "(51) 99999-9999"
+    );
+    expect((zipInput.element as HTMLInputElement).value).toBe("90010-000");
     expect((nameInput.element as HTMLInputElement).value).toBe(
       "Clínica Receita LTDA"
     );
@@ -227,6 +240,10 @@ describe("components/clinics/CreateClinicDialog", () => {
     expect(wrapper.text()).toContain("Vincular-se");
     // Form de criação escondido no caminho de vínculo
     expect(findLabeled(wrapper, "create-clinic-name")).toBeUndefined();
+    expect(wrapper.text()).not.toContain("Você entra como proprietário");
+    // a busca termina: o botão volta ao normal e o CNPJ pode ser trocado
+    const lookupButton = findButton(wrapper, "Buscar dados");
+    expect(lookupButton.attributes("disabled")).toBeUndefined();
     wrapper.unmount();
   });
 

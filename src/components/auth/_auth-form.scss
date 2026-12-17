@@ -1,0 +1,130 @@
+// Estilos comuns dos formulários de entrada (LoginForm, CreateAccountForm).
+// Incluído com `@use` dentro de <style scoped>, então continua com escopo.
+
+.mk-auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.mk-auth-form__header {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.mk-auth-form__title {
+  margin: 0;
+  font-size: 26px;
+  line-height: 1.2;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--mk-ink);
+}
+
+.mk-auth-form__subtitle {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--mk-graphite);
+}
+
+.mk-auth-form__body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.mk-auth-form__submit {
+  min-height: 48px;
+  font-size: 15px;
+}
+
+.mk-auth-form__divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
+  color: var(--mk-muted);
+
+  &::before,
+  &::after {
+    content: "";
+    flex: 1 1 auto;
+    height: 1px;
+    background: var(--mk-line);
+  }
+}
+
+.mk-auth-form__footnote {
+  margin: 0;
+  font-size: 14px;
+  color: var(--mk-graphite);
+
+  a {
+    color: var(--mk-sage-dark);
+    font-weight: 600;
+  }
+}
+
+.mk-auth-form__back {
+  align-self: flex-start;
+  min-height: 36px;
+  padding: 0 8px;
+  color: var(--mk-graphite);
+}
+
+.mk-auth-form__account {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: var(--mk-radius-md);
+  background: #fff;
+  border: 1px solid var(--mk-line);
+}
+
+.mk-auth-form__account-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.mk-auth-form__account-caption {
+  font-size: 12px;
+  color: var(--mk-muted);
+}
+
+.mk-auth-form__account-id {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--mk-ink);
+  overflow-wrap: anywhere;
+}
+
+.mk-auth-form__account-switch {
+  margin-left: auto;
+}
+
+// Medidor de força da senha
+.mk-password-meter {
+  display: flex;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.mk-password-meter__bar {
+  flex: 1 1 0;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--mk-line);
+
+  &--on {
+    background: var(--mk-amber);
+  }
+
+  &--strong {
+    background: var(--mk-sage);
+  }
+}

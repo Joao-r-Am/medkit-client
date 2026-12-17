@@ -137,8 +137,33 @@ describe("CreateAccountForm", () => {
     it("renderiza o subtítulo", () => {
       const wrapper = createWrapper();
       expect(wrapper.find("p").text()).toBe(
-        "Comece a organizar sua clínica hoje."
+        "Leva menos de dois minutos. A clínica você cadastra no passo seguinte."
       );
+    });
+
+    it("mede a força da senha enquanto o usuário digita", async () => {
+      const wrapper = createWrapper();
+      const hint = () => wrapper.find('[data-test="password-hint"]').text();
+      const meter = () =>
+        wrapper.find('[role="meter"]').attributes("aria-valuenow");
+      const password = wrapper.findAll("input")[3]!;
+
+      expect(meter()).toBe("0");
+
+      await password.setValue("abc");
+      expect(meter()).toBe("1");
+      expect(hint()).toContain("Fraca");
+
+      await password.setValue("Senha2026!");
+      expect(meter()).toBe("3");
+      expect(hint()).toContain("Boa");
+    });
+
+    it("link 'Acesse aqui' pede a aba de login", async () => {
+      const wrapper = createWrapper();
+      await wrapper.find('[data-test="go-login"]').trigger("click");
+
+      expect(wrapper.emitted("login")).toHaveLength(1);
     });
 
     it("renderiza todos os campos do formulário", () => {

@@ -1,94 +1,142 @@
 <template>
-  <div>
-    <h1 class="app-auth-form__title">Bem-vindo(a) de volta</h1>
-    <p class="app-auth-form__subtitle">
-      {{
-        step === "identify"
-          ? "Acesse o painel da sua clínica."
-          : "Digite sua senha para continuar."
-      }}
-    </p>
+  <div class="mk-auth-form">
+    <template v-if="step === 'identify'">
+      <header class="mk-auth-form__header">
+        <h1 class="mk-auth-form__title">Acesse sua conta</h1>
+        <p class="mk-auth-form__subtitle">
+          Comece pelo e-mail ou CPF cadastrado.
+        </p>
+      </header>
 
-    <q-form
-      v-if="step === 'identify'"
-      class="q-mt-lg"
-      greedy
-      @submit.prevent="handleIdentify"
-    >
-      <q-input
-        :model-value="state.identifier.value"
-        label="E-mail ou CPF/CNPJ"
-        placeholder="joao.silva@gmail.com ou 000.000.000-00"
-        outlined
-        dense
-        autofocus
-        autocomplete="username"
-        :rules="[validateEmailOrDocument]"
-        class="app-auth-form__field"
-        @update:model-value="onIdentifierInput"
-      />
+      <q-form
+        class="mk-auth-form__body"
+        greedy
+        @submit.prevent="handleIdentify"
+      >
+        <FormField label="E-mail ou CPF/CNPJ" for="login-identifier">
+          <q-input
+            id="login-identifier"
+            :model-value="state.identifier.value"
+            placeholder="voce@clinica.com ou 000.000.000-00"
+            outlined
+            autofocus
+            autocomplete="username"
+            :rules="[validateEmailOrDocument]"
+            @update:model-value="onIdentifierInput"
+          />
+        </FormField>
 
-      <q-btn
-        type="submit"
-        unelevated
-        no-caps
-        size="lg"
-        class="full-width q-mt-lg app-auth-form__submit"
-        label="Continuar"
-        icon-right="arrow_forward"
-        :loading="identifying"
-      />
-    </q-form>
+        <q-btn
+          type="submit"
+          color="primary"
+          class="mk-auth-form__submit"
+          label="Continuar"
+          icon-right="sym_o_arrow_forward"
+          :loading="identifying"
+        />
 
-    <q-form v-else class="q-mt-lg" greedy @submit.prevent="handleSubmit">
-      <div class="q-mb-sm q-pa-sm bg-grey-2 rounded-borders">
-        <div class="text-caption text-grey-7">Acessando como</div>
-        <div class="text-subtitle2">{{ state.identifier.value }}</div>
-      </div>
+        <div class="mk-auth-form__divider"><span>ou</span></div>
 
+        <SoonFeature block>
+          <q-btn
+            class="mk-btn-secondary full-width"
+            icon="sym_o_mail"
+            label="Receber um link por e-mail"
+          />
+        </SoonFeature>
+      </q-form>
+
+      <p class="mk-auth-form__footnote">
+        Recebeu um convite da equipe?
+        <a
+          href="/login?tab=create"
+          data-test="go-create-account"
+          @click.prevent="emit('create-account')"
+          >Crie sua conta aqui</a
+        >.
+      </p>
+    </template>
+
+    <template v-else>
       <q-btn
         flat
-        dense
-        no-caps
-        padding="0"
-        class="q-mb-md text-grey-7 app-auth-form__back"
-        label="Não é você? Trocar conta"
-        icon="chevron_left"
+        class="mk-auth-form__back"
+        icon="sym_o_arrow_back"
+        label="Voltar"
         @click="goBackToIdentify"
       />
 
-      <q-input
-        v-model="state.password.value"
-        label="Senha"
-        placeholder="*********"
-        outlined
-        dense
-        autofocus
-        autocomplete="current-password"
-        :type="showPassword ? 'text' : 'password'"
-        :rules="[validateEmptyAndLength3]"
-        class="app-auth-form__field"
-      >
-        <template #append>
-          <q-icon
-            :name="showPassword ? 'visibility_off' : 'visibility'"
-            class="cursor-pointer"
-            @click="showPassword = !showPassword"
-          />
-        </template>
-      </q-input>
+      <header class="mk-auth-form__header">
+        <h1 class="mk-auth-form__title">Digite sua senha</h1>
+        <p class="mk-auth-form__subtitle">Só mais um passo para entrar.</p>
+      </header>
 
-      <q-btn
-        type="submit"
-        unelevated
-        no-caps
-        size="lg"
-        class="full-width q-mt-lg app-auth-form__submit"
-        label="Entrar"
-        icon-right="login"
-        :loading="submitting"
-      />
-    </q-form>
+      <div class="mk-auth-form__account">
+        <AvatarInitials
+          :name="state.identifier.value"
+          :letters="1"
+          :size="40"
+          variant="shell"
+        />
+        <span class="mk-auth-form__account-text">
+          <span class="mk-auth-form__account-caption">Acessando como</span>
+          <span class="mk-auth-form__account-id">{{
+            state.identifier.value
+          }}</span>
+        </span>
+        <q-btn
+          flat
+          dense
+          color="primary"
+          label="Trocar"
+          class="mk-auth-form__account-switch"
+          @click="goBackToIdentify"
+        />
+      </div>
+
+      <q-form class="mk-auth-form__body" greedy @submit.prevent="handleSubmit">
+        <FormField label="Senha" for="login-password">
+          <q-input
+            id="login-password"
+            v-model="state.password.value"
+            outlined
+            autofocus
+            autocomplete="current-password"
+            :type="showPassword ? 'text' : 'password'"
+            :rules="[validateEmptyAndLength3]"
+            :error="!!passwordError"
+            :error-message="passwordError"
+            @update:model-value="passwordError = ''"
+          >
+            <template #append>
+              <q-btn
+                flat
+                round
+                dense
+                :icon="
+                  showPassword ? 'sym_o_visibility_off' : 'sym_o_visibility'
+                "
+                :aria-label="showPassword ? 'Ocultar senha' : 'Mostrar senha'"
+                @click="showPassword = !showPassword"
+              />
+            </template>
+          </q-input>
+        </FormField>
+
+        <SoonFeature>
+          <q-btn flat dense color="primary" label="Esqueci minha senha" />
+        </SoonFeature>
+
+        <q-btn
+          type="submit"
+          color="primary"
+          class="mk-auth-form__submit"
+          label="Entrar"
+          icon-right="sym_o_login"
+          :loading="submitting"
+        />
+      </q-form>
+    </template>
   </div>
 </template>
 
@@ -102,6 +150,9 @@ import {
   formatDocument,
   stripDocumentFormatting
 } from "@/utils/validators";
+import AvatarInitials from "@/components/ui/AvatarInitials.vue";
+import FormField from "@/components/ui/FormField.vue";
+import SoonFeature from "@/components/ui/SoonFeature.vue";
 import services from "@/services";
 import { useUserStore } from "@/stores/user";
 import { useClinicStore } from "@/stores/clinic";
@@ -124,7 +175,13 @@ const showPassword = ref(false);
 const identifying = ref(false);
 const submitting = ref(false);
 
-const emit = defineEmits<{ change_auth: [cnpjf: string] }>();
+const emit = defineEmits<{
+  change_auth: [cnpjf: string];
+  "create-account": [];
+}>();
+
+/** Erro de credencial mostrado no próprio campo de senha. */
+const passwordError = ref("");
 
 const state = reactive({
   identifier: { value: "" },
@@ -216,6 +273,7 @@ async function handleIdentify() {
 function goBackToIdentify() {
   step.value = "identify";
   state.password.value = "";
+  passwordError.value = "";
 }
 
 /** Envia as credenciais, guarda o token e redireciona ao painel. */
@@ -286,6 +344,10 @@ async function handleSubmit() {
       500: "Ocorreu um erro ao fazer login"
     };
 
+    if (status === 401) {
+      passwordError.value = "E-mail/CPF-CNPJ ou senha inválidos.";
+    }
+
     if (messages[status]) {
       notifyWarning(messages[status] ?? "Ocorreu um erro ao fazer login");
     } else {
@@ -301,43 +363,5 @@ async function handleSubmit() {
 </script>
 
 <style scoped lang="scss">
-.app-auth-form__title {
-  margin: 0;
-  font-size: 1.25rem;
-  font-weight: 900;
-  color: #1f2937;
-}
-
-.app-auth-form__subtitle {
-  margin: 4px 0 0;
-  font-size: 0.875rem;
-  color: var(--app-muted);
-}
-
-.app-auth-form__field {
-  & + & {
-    margin-top: 12px;
-  }
-}
-
-.app-auth-form__submit {
-  background: var(--app-green);
-  color: #fff;
-
-  &:hover {
-    background: var(--app-dark);
-  }
-
-  &:before {
-    box-shadow: none !important;
-  }
-}
-
-.app-auth-form__back {
-  align-self: flex-start;
-
-  &:hover {
-    color: #1f2937 !important;
-  }
-}
+@use "./auth-form";
 </style>

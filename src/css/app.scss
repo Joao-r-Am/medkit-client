@@ -191,6 +191,16 @@ body {
     background: var(--mk-sage-soft);
     color: #2e4f38;
   }
+
+  &--amber {
+    background: var(--mk-amber-soft);
+    color: #7a5912;
+  }
+
+  &--tile {
+    background: #f8e6e1;
+    color: var(--mk-tile-text);
+  }
 }
 
 // Campos outlined: borda quente e raio 10
@@ -366,4 +376,8 @@ body {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
   gap: 16px;
+}
+
+.mk-form-grid__full {
+  grid-column: 1 / -1;
 }
