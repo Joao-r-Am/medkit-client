@@ -1,186 +1,255 @@
 <template>
   <AppLayout title="Equipe">
-    <div class="app-page-content col flex column">
-      <div class="row items-center justify-between q-mb-md q-gutter-y-sm">
-        <div>
-          <h1 class="text-h5 text-weight-bolder text-grey-8 q-my-none">
-            Equipe
-          </h1>
-          <p class="text-body2 text-grey-7 q-mb-none">
-            Convites de novos membros para esta clínica
-          </p>
-        </div>
-        <q-btn
-          v-if="canInvite"
-          unelevated
-          no-caps
-          color="primary"
-          icon="person_add"
-          label="Convidar"
-          data-test="open-invite"
-          @click="inviteDialogOpen = true"
-        />
-      </div>
-
-      <div class="row items-center justify-between q-mb-md q-gutter-sm">
-        <q-select
-          v-model="statusFilter"
-          :options="filterOptions"
-          option-label="label"
-          option-value="value"
-          emit-value
-          map-options
-          outlined
-          dense
-          label="Filtrar por status"
-          style="min-width: 220px"
-          data-test="status-filter"
-        />
-        <span
-          v-if="teamLimit"
-          class="text-caption text-grey-7"
-          data-test="team-limit"
-        >
-          Limite da clínica: {{ teamLimit }} usuários
-        </span>
-      </div>
-
-      <div v-if="loading" class="column q-gutter-md">
-        <q-card v-for="n in 3" :key="n" flat bordered class="q-pa-md">
-          <q-skeleton type="text" width="40%" height="20px" />
-          <q-skeleton type="text" width="25%" height="14px" class="q-mt-sm" />
-        </q-card>
-      </div>
-
-      <q-card v-else-if="error" flat bordered class="q-pa-xl">
-        <div class="column items-center q-gutter-md">
-          <q-icon name="error_outline" size="48px" color="negative" />
-          <p class="text-body1 text-grey-8 q-my-none">{{ error }}</p>
+    <div class="mk-list-page">
+      <PageHeader title="Equipe" :subtitle="subtitle">
+        <template #actions>
           <q-btn
-            unelevated
-            no-caps
+            v-if="canInvite"
             color="primary"
-            label="Tentar novamente"
-            @click="loadInvitations"
+            icon="sym_o_person_add"
+            label="Convidar pessoa"
+            data-test="open-invite"
+            @click="openInvite()"
           />
-        </div>
-      </q-card>
+        </template>
+      </PageHeader>
 
-      <div
-        v-else-if="visibleInvitations.length === 0"
-        class="column items-center q-py-xl q-gutter-md"
-      >
-        <q-icon name="group_add" size="64px" color="grey-5" />
-        <h2 class="text-h6 text-weight-bolder text-grey-8 q-my-none">
-          {{ emptyTitle }}
-        </h2>
-        <p class="text-body1 text-grey-7 text-center" style="max-width: 420px">
-          Convide profissionais e operadores por e-mail. O convite expira em 7
-          dias e pode ser revogado a qualquer momento antes do aceite.
-        </p>
-        <q-btn
-          v-if="canInvite && statusFilter === 'all'"
-          unelevated
-          no-caps
-          color="primary"
-          icon="person_add"
-          label="Convidar membro"
-          data-test="empty-invite"
-          @click="inviteDialogOpen = true"
-        />
-      </div>
+      <ListToolbar
+        v-model:search="search"
+        search-placeholder="Buscar por nome ou e-mail"
+        :chips="FILTER_CHIPS"
+        :chip="filter"
+        chips-label="Status"
+        :clearable="hasFilters"
+        @update:chip="value => (filter = value as FilterValue)"
+        @clear="clearFilters"
+      />
 
-      <div v-else class="column q-gutter-md">
-        <q-card
-          v-for="invitation in visibleInvitations"
-          :key="invitation.id"
-          flat
-          bordered
-          class="q-pa-md"
-          :data-test="`invitation-${invitation.id}`"
-        >
-          <div class="row items-center justify-between q-gutter-sm">
-            <div class="column">
-              <span class="text-body1 text-weight-medium text-grey-9">
-                {{ invitation.email }}
-              </span>
-              <span class="text-caption text-grey-7">
-                {{ detailsLabel(invitation) }}
-              </span>
-            </div>
-
-            <div class="row items-center q-gutter-sm">
-              <q-chip
-                v-if="invitation.role"
-                outline
-                color="primary"
-                dense
-                no-caps
-              >
-                {{ roleLabel(invitation.role.name) }}
-              </q-chip>
-              <q-chip
-                :color="statusColor(invitation)"
-                text-color="white"
-                dense
-                no-caps
-              >
-                {{ statusLabel(invitation) }}
-              </q-chip>
-              <q-btn
-                v-if="isPending(invitation)"
-                flat
-                dense
-                no-caps
-                color="primary"
-                icon="forward_to_inbox"
-                label="Reenviar"
-                :loading="resendingId === invitation.id"
-                :data-test="`resend-${invitation.id}`"
-                @click="resend(invitation)"
-              />
-              <q-btn
-                v-if="isPending(invitation)"
-                flat
-                dense
-                no-caps
-                color="negative"
-                icon="block"
-                label="Revogar"
-                :data-test="`revoke-${invitation.id}`"
-                @click="openRevoke(invitation)"
-              />
+      <div class="mk-team">
+        <section class="mk-team__main" aria-label="Pessoas da equipe">
+          <div v-if="loading" class="mk-team__list">
+            <div
+              v-for="n in 3"
+              :key="n"
+              class="mk-team__row"
+              data-testid="skeleton"
+            >
+              <q-skeleton type="circle" size="40px" />
+              <div class="mk-team__text">
+                <q-skeleton type="text" width="180px" />
+                <q-skeleton type="text" width="240px" />
+              </div>
             </div>
           </div>
-        </q-card>
+
+          <LoadError v-else-if="error" :message="error" @retry="loadTeam" />
+
+          <div
+            v-else-if="visibleRows.length === 0"
+            class="mk-team__empty"
+            data-test="team-empty"
+          >
+            <q-icon name="sym_o_group_add" size="40px" />
+            <h2>{{ emptyTitle }}</h2>
+            <p v-if="!hasFilters">
+              Convide profissionais e a recepção por e-mail. O convite expira em
+              7 dias e pode ser revogado antes do aceite.
+            </p>
+            <q-btn
+              v-if="canInvite && !hasFilters"
+              color="primary"
+              icon="sym_o_person_add"
+              label="Convidar pessoa"
+              data-test="empty-invite"
+              @click="openInvite()"
+            />
+          </div>
+
+          <ul v-else class="mk-team__list" data-test="team-list">
+            <li
+              v-for="row in visibleRows"
+              :key="row.key"
+              class="mk-team__row"
+              :data-test="`row-${row.key}`"
+            >
+              <AvatarInitials :name="row.name || row.email" :size="40" />
+              <div class="mk-team__text">
+                <strong class="mk-team__name">{{
+                  row.name || row.email
+                }}</strong>
+                <span v-if="row.name" class="mk-team__email">{{
+                  row.email
+                }}</span>
+                <span v-if="row.context" class="mk-team__context">{{
+                  row.context
+                }}</span>
+              </div>
+              <div class="mk-team__tags">
+                <RoleTag v-if="row.role" :role="row.role" />
+                <span
+                  class="mk-pill"
+                  :class="STATUS_PILL[row.status]"
+                  data-test="row-status"
+                  >{{ STATUS_LABELS[row.status] }}</span
+                >
+              </div>
+
+              <q-btn
+                v-if="hasMenu(row)"
+                class="mk-icon-btn mk-team__menu"
+                icon="sym_o_more_horiz"
+                :aria-label="`Opções de ${row.email}`"
+                :data-test="`menu-${row.key}`"
+              >
+                <q-menu anchor="bottom right" self="top right">
+                  <q-list class="mk-team__menu-list">
+                    <template
+                      v-if="row.kind === 'invitation' && row.invitation"
+                    >
+                      <template
+                        v-if="
+                          canManage &&
+                          (row.status === 'pending' || row.status === 'expired')
+                        "
+                      >
+                        <q-item
+                          v-close-popup
+                          clickable
+                          :data-test="`resend-${row.invitation.id}`"
+                          @click="resend(row.invitation)"
+                        >
+                          <q-item-section avatar>
+                            <q-icon name="sym_o_forward_to_inbox" />
+                          </q-item-section>
+                          <q-item-section>Reenviar convite</q-item-section>
+                        </q-item>
+                        <q-item
+                          v-close-popup
+                          clickable
+                          class="text-negative"
+                          :data-test="`revoke-${row.invitation.id}`"
+                          @click="openRevoke(row.invitation)"
+                        >
+                          <q-item-section avatar>
+                            <q-icon name="sym_o_block" />
+                          </q-item-section>
+                          <q-item-section>Revogar convite</q-item-section>
+                        </q-item>
+                      </template>
+                      <q-item
+                        v-if="canInvite && row.status === 'revoked'"
+                        v-close-popup
+                        clickable
+                        :data-test="`reinvite-${row.invitation.id}`"
+                        @click="openInvite(row.email)"
+                      >
+                        <q-item-section avatar>
+                          <q-icon name="sym_o_person_add" />
+                        </q-item-section>
+                        <q-item-section>Convidar de novo</q-item-section>
+                      </q-item>
+                    </template>
+                    <template v-else>
+                      <q-item disable :data-test="`change-role-${row.key}`">
+                        <q-item-section avatar>
+                          <q-icon name="sym_o_badge" />
+                        </q-item-section>
+                        <q-item-section>Trocar papel</q-item-section>
+                        <q-item-section side><SoonBadge /></q-item-section>
+                      </q-item>
+                      <q-item disable>
+                        <q-item-section avatar>
+                          <q-icon name="sym_o_person_remove" />
+                        </q-item-section>
+                        <q-item-section>Remover da clínica</q-item-section>
+                        <q-item-section side><SoonBadge /></q-item-section>
+                      </q-item>
+                    </template>
+                  </q-list>
+                </q-menu>
+              </q-btn>
+              <span v-else class="mk-team__menu-spacer" aria-hidden="true" />
+            </li>
+          </ul>
+
+          <p v-if="teamLimit" class="mk-team__limit" data-test="team-limit">
+            Limite da clínica: {{ teamLimit }} usuários
+          </p>
+        </section>
+
+        <aside class="mk-team__aside">
+          <section
+            v-if="nextPending"
+            class="mk-team__card mk-team__card--amber"
+            data-test="pending-notice"
+          >
+            <h2>
+              {{
+                pendingCount === 1
+                  ? "1 convite aguardando"
+                  : `${pendingCount} convites aguardando`
+              }}
+            </h2>
+            <p>
+              {{ nextPending.email }} ainda não aceitou. O link expira em
+              {{ formatDate(nextPending.expires_at) }}.
+            </p>
+            <q-btn
+              v-if="canManage"
+              class="mk-btn-secondary"
+              icon="sym_o_forward_to_inbox"
+              label="Reenviar convite"
+              :loading="resendingId === nextPending.id"
+              data-test="pending-resend"
+              @click="resend(nextPending)"
+            />
+          </section>
+
+          <section class="mk-team__card" data-test="roles-card">
+            <h2>O que cada papel faz</h2>
+            <dl class="mk-team__roles">
+              <div v-for="role in ROLE_ORDER" :key="role">
+                <dt><RoleTag :role="role" /></dt>
+                <dd>{{ ROLE_DESCRIPTIONS[role] }}</dd>
+              </div>
+            </dl>
+          </section>
+        </aside>
       </div>
 
-      <InviteDialog v-model="inviteDialogOpen" @created="loadInvitations" />
+      <InviteDialog
+        v-model="inviteDialogOpen"
+        :email="inviteEmail"
+        @created="loadTeam"
+      />
 
-      <q-dialog v-model="revokeDialogOpen">
-        <q-card style="width: 420px; max-width: 92vw">
-          <q-card-section>
-            <div class="text-h6 text-weight-bolder text-grey-8">
-              Revogar convite
-            </div>
-            <p class="text-body2 text-grey-7 q-mt-xs q-mb-none">
-              O link de {{ revokeTarget?.email }} deixará de funcionar. Deseja
-              continuar?
-            </p>
-          </q-card-section>
-          <q-card-actions align="right">
-            <q-btn flat no-caps label="Cancelar" @click="closeRevoke" />
+      <q-dialog v-model="revokeDialogOpen" v-bind="sheetProps">
+        <AppDialogShell
+          title="Revogar convite"
+          :subtitle="`O link de ${revokeTarget?.email ?? ''} deixará de funcionar.`"
+          size="sm"
+          @close="closeRevoke"
+        >
+          <p class="mk-team__revoke-text">
+            A pessoa não conseguirá mais entrar por esse convite. Você pode
+            convidá-la de novo depois.
+          </p>
+          <template #actions>
             <q-btn
-              unelevated
-              no-caps
+              flat
+              class="mk-btn-secondary"
+              label="Cancelar"
+              @click="closeRevoke"
+            />
+            <q-btn
               color="negative"
               label="Revogar"
               :loading="revoking"
               data-test="confirm-revoke"
               @click="revoke"
             />
-          </q-card-actions>
-        </q-card>
+          </template>
+        </AppDialogShell>
       </q-dialog>
     </div>
   </AppLayout>
@@ -191,154 +260,202 @@ import { computed, onMounted, onUnmounted, ref } from "vue";
 import { useQuasar } from "quasar";
 import AppLayout from "@/components/layout/AppLayout.vue";
 import InviteDialog from "@/components/team/InviteDialog.vue";
+import AppDialogShell from "@/components/ui/AppDialogShell.vue";
+import AvatarInitials from "@/components/ui/AvatarInitials.vue";
+import ListToolbar, { type ToolbarChip } from "@/components/ui/ListToolbar.vue";
+import LoadError from "@/components/ui/LoadError.vue";
+import PageHeader from "@/components/ui/PageHeader.vue";
+import RoleTag from "@/components/ui/RoleTag.vue";
+import SoonBadge from "@/components/ui/SoonBadge.vue";
+import { useSession } from "@/composables/useSession";
+import { useSheetDialog } from "@/composables/useSheetDialog";
+import type { IClinicMember } from "@/interfaces/clinic";
+import type { ITeamInvitation } from "@/interfaces/invitation";
 import services from "@/services";
 import { subscribe } from "@/services/clinic-lifecycle";
 import { invalidate } from "@/services/queries";
 import { useClinicStore } from "@/stores/clinic";
+import { useUserStore } from "@/stores/user";
 import { errorCodeOf, errorStatusOf } from "@/utils/api-error";
 import { formatDate } from "@/utils/date";
-import { roleLabel } from "@/utils/roles";
-import type { ITeamInvitation } from "@/interfaces/invitation";
+import {
+  ROLE_DESCRIPTIONS,
+  ROLE_ORDER,
+  STATUS_LABELS,
+  buildTeamRows,
+  isExpired,
+  type TeamFilter,
+  type TeamRow,
+  type TeamRowStatus
+} from "@/utils/team";
+import { matchesSearch } from "@/utils/text";
 
 defineOptions({ name: "TeamPage" });
 
-type StatusFilter = "all" | "pending" | "accepted" | "revoked";
-type EffectiveStatus = "pending" | "accepted" | "revoked" | "expired";
+type FilterValue = "" | TeamFilter;
+
+const FILTER_CHIPS: ToolbarChip[] = [
+  { label: "Todos", value: "" },
+  { label: "Ativos", value: "active" },
+  { label: "Pendentes", value: "pending" },
+  { label: "Revogados", value: "revoked" }
+];
+
+const STATUS_PILL: Record<TeamRowStatus, string> = {
+  active: "mk-pill--sage",
+  accepted: "mk-pill--sage",
+  suspended: "mk-pill--amber",
+  pending: "mk-pill--amber",
+  expired: "",
+  revoked: "mk-pill--tile"
+};
 
 const $q = useQuasar();
 const clinicStore = useClinicStore();
+const userStore = useUserStore();
+const { activeClinicName, hasActiveClinic } = useSession();
+const { sheetProps } = useSheetDialog();
 
+const members = ref<IClinicMember[]>([]);
 const invitations = ref<ITeamInvitation[]>([]);
 const loading = ref(true);
 const error = ref<string | null>(null);
-const statusFilter = ref<StatusFilter>("all");
+const search = ref("");
+const filter = ref<FilterValue>("");
 const inviteDialogOpen = ref(false);
+const inviteEmail = ref<string | undefined>(undefined);
 const resendingId = ref<string | null>(null);
 const revokeTarget = ref<ITeamInvitation | null>(null);
 const revokeDialogOpen = ref(false);
 const revoking = ref(false);
 
-const filterOptions = [
-  { label: "Todos", value: "all" },
-  { label: "Pendentes", value: "pending" },
-  { label: "Aceitos", value: "accepted" },
-  { label: "Revogados", value: "revoked" }
-];
+const canInvite = computed(
+  () => clinicStore.can("team.invite") || clinicStore.can("team.manage")
+);
+/** Reenviar e revogar exigem `team.manage` na API. */
+const canManage = computed(() => clinicStore.can("team.manage"));
 
 const teamLimit = computed(
   () => clinicStore.state.activeContext?.clinic?.max_users ?? null
 );
 
-const canInvite = computed(
-  () => clinicStore.can("team.invite") || clinicStore.can("team.manage")
+const subtitle = computed(() => {
+  const clinic = hasActiveClinic.value ? activeClinicName.value : "clínica";
+  return `Quem tem acesso à ${clinic} e com qual papel. O convite expira em 7 dias.`;
+});
+
+const rows = computed(() =>
+  buildTeamRows(
+    members.value,
+    invitations.value,
+    String(userStore.state.currentUser?.id ?? "")
+  )
 );
 
-const visibleInvitations = computed(() =>
-  invitations.value.filter(
-    invitation =>
-      statusFilter.value === "all" ||
-      effectiveStatus(invitation) === statusFilter.value
+const hasFilters = computed(() => search.value !== "" || filter.value !== "");
+
+const visibleRows = computed(() =>
+  rows.value.filter(
+    row =>
+      (!filter.value || row.filter === filter.value) &&
+      matchesSearch(search.value, [row.name, row.email])
   )
 );
 
 const emptyTitle = computed(() =>
-  statusFilter.value === "all"
-    ? "Nenhum convite ainda"
-    : "Nenhum convite neste status"
+  hasFilters.value ? "Ninguém com esses filtros" : "Só você por aqui"
 );
+
+/** Convites ainda válidos, do que expira primeiro ao último. */
+const openInvitations = computed(() =>
+  invitations.value
+    .filter(item => item.status === "pending" && !isExpired(item))
+    .sort(
+      (a, b) =>
+        new Date(a.expires_at).getTime() - new Date(b.expires_at).getTime()
+    )
+);
+const pendingCount = computed(() => openInvitations.value.length);
+const nextPending = computed(() => openInvitations.value[0] ?? null);
+
+function hasMenu(row: TeamRow): boolean {
+  if (row.isSelf) return false;
+  if (row.kind === "member") return true;
+  if (row.status === "pending" || row.status === "expired") {
+    return canManage.value;
+  }
+  if (row.status === "revoked") return canInvite.value;
+  return false;
+}
+
+function clearFilters() {
+  search.value = "";
+  filter.value = "";
+}
+
+function openInvite(email?: string) {
+  inviteEmail.value = email;
+  inviteDialogOpen.value = true;
+}
 
 /** Troca de clínica: nada da clínica anterior pode continuar visível. */
 function resetLocalState() {
-  statusFilter.value = "all";
+  clearFilters();
   inviteDialogOpen.value = false;
   revokeDialogOpen.value = false;
   revokeTarget.value = null;
   resendingId.value = null;
   revoking.value = false;
+  members.value = [];
   invitations.value = [];
   error.value = null;
+  void loadTeam();
 }
 
 let unsubscribe: (() => void) | null = null;
+let requestSeq = 0;
 
 onMounted(() => {
   unsubscribe = subscribe(resetLocalState);
-  void loadInvitations();
+  void loadTeam();
 });
 
 onUnmounted(() => {
   unsubscribe?.();
 });
 
-async function loadInvitations(): Promise<void> {
+async function loadTeam(): Promise<void> {
   const clinicId = clinicStore.state.activeContext?.clinic_id;
   if (!clinicId) {
     loading.value = false;
-    error.value = "Selecione uma clínica para gerenciar a equipe.";
+    error.value = "Selecione uma clínica para ver a equipe.";
     return;
   }
 
+  const seq = ++requestSeq;
   loading.value = true;
   error.value = null;
   // Recarregar aqui sempre segue uma mudança: o resumo da Home fica velho.
   invalidate("team");
   try {
-    invitations.value = await services.invitations.list(clinicId);
+    const [memberList, invitationList] = await Promise.all([
+      services.clinics.members(clinicId),
+      services.invitations.list(clinicId)
+    ]);
+    if (seq !== requestSeq) return;
+    members.value = memberList;
+    invitations.value = invitationList;
   } catch (err) {
+    if (seq !== requestSeq) return;
+    members.value = [];
     invitations.value = [];
     error.value =
       errorStatusOf(err) === 403
         ? "Você não tem permissão para ver a equipe desta clínica."
-        : "Não foi possível carregar os convites.";
+        : "Não foi possível carregar a equipe.";
   } finally {
-    loading.value = false;
+    if (seq === requestSeq) loading.value = false;
   }
-}
-
-/** "Expirado" é derivado no cliente: a API guarda só pending/accepted/revoked. */
-function effectiveStatus(invitation: ITeamInvitation): EffectiveStatus {
-  if (invitation.status !== "pending") return invitation.status;
-  return new Date(invitation.expires_at).getTime() < Date.now()
-    ? "expired"
-    : "pending";
-}
-
-function isPending(invitation: ITeamInvitation): boolean {
-  return invitation.status === "pending";
-}
-
-function statusLabel(invitation: ITeamInvitation): string {
-  const labels: Record<EffectiveStatus, string> = {
-    pending: "Pendente",
-    accepted: "Aceito",
-    revoked: "Revogado",
-    expired: "Expirado"
-  };
-  return labels[effectiveStatus(invitation)];
-}
-
-function statusColor(invitation: ITeamInvitation): string {
-  const colors: Record<EffectiveStatus, string> = {
-    pending: "warning",
-    accepted: "positive",
-    revoked: "grey-6",
-    expired: "grey-6"
-  };
-  return colors[effectiveStatus(invitation)];
-}
-
-function detailsLabel(invitation: ITeamInvitation): string {
-  const parts: string[] = [];
-  if (invitation.invited_by)
-    parts.push(`Convidado por ${invitation.invited_by.name}`);
-  if (invitation.status === "accepted" && invitation.accepted_at) {
-    parts.push(`Aceito em ${formatDate(invitation.accepted_at)}`);
-  } else if (effectiveStatus(invitation) === "expired") {
-    parts.push(`Expirou em ${formatDate(invitation.expires_at)}`);
-  } else if (effectiveStatus(invitation) === "pending") {
-    parts.push(`Expira em ${formatDate(invitation.expires_at)}`);
-  }
-  return parts.join(" · ");
 }
 
 async function resend(invitation: ITeamInvitation): Promise<void> {
@@ -354,7 +471,7 @@ async function resend(invitation: ITeamInvitation): Promise<void> {
       caption: "O convite foi renovado por mais 7 dias.",
       timeout: 3000
     });
-    await loadInvitations();
+    await loadTeam();
   } catch (err) {
     $q.notify({
       type: "negative",
@@ -393,7 +510,7 @@ async function revoke(): Promise<void> {
       message: "Convite revogado.",
       timeout: 2500
     });
-    await loadInvitations();
+    await loadTeam();
   } catch (err) {
     $q.notify({
       type: "negative",
@@ -408,3 +525,195 @@ async function revoke(): Promise<void> {
   }
 }
 </script>
+
+<style scoped lang="scss">
+.mk-team {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 20px;
+  align-items: start;
+}
+
+.mk-team__main {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.mk-team__list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  background: #fff;
+  border: 1px solid var(--mk-line);
+  border-radius: 14px;
+}
+
+.mk-team__row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 72px;
+  padding: 14px 18px;
+
+  & + & {
+    border-top: 1px solid var(--mk-line);
+  }
+}
+
+.mk-team__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.mk-team__name {
+  overflow: hidden;
+  font-weight: 600;
+  color: var(--mk-ink);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mk-team__email,
+.mk-team__context {
+  overflow: hidden;
+  font-size: 13px;
+  color: var(--mk-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mk-team__tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.mk-team__menu,
+.mk-team__menu-spacer {
+  flex: none;
+  width: 40px;
+}
+
+.mk-team__menu-list {
+  min-width: 240px;
+}
+
+.mk-team__empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 48px 16px;
+  text-align: center;
+  color: var(--mk-muted);
+  background: #fff;
+  border: 1px solid var(--mk-line);
+  border-radius: 14px;
+
+  h2 {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--mk-ink);
+  }
+
+  p {
+    max-width: 420px;
+    margin: 0;
+    color: var(--mk-graphite);
+  }
+}
+
+.mk-team__limit {
+  margin: 0;
+  font-size: 13px;
+  color: var(--mk-muted);
+}
+
+.mk-team__aside {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.mk-team__card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 18px;
+  background: #fff;
+  border: 1px solid var(--mk-line);
+  border-radius: 14px;
+
+  h2 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--mk-ink);
+  }
+
+  p {
+    margin: 0;
+    font-size: 14px;
+    color: var(--mk-graphite);
+  }
+
+  &--amber {
+    background: #f8edd6;
+    border-color: #ecd9ae;
+
+    h2 {
+      color: #6e500f;
+    }
+  }
+}
+
+.mk-team__roles {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+
+  dt {
+    margin-bottom: 4px;
+  }
+
+  dd {
+    margin: 0;
+    font-size: 13px;
+    color: var(--mk-graphite);
+  }
+}
+
+.mk-team__revoke-text {
+  margin: 0;
+  color: var(--mk-graphite);
+}
+
+@media (max-width: 899.98px) {
+  .mk-team {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .mk-team__row {
+    flex-wrap: wrap;
+    padding: 14px;
+  }
+
+  .mk-team__tags {
+    order: 3;
+    justify-content: flex-start;
+    width: 100%;
+    padding-left: 54px;
+  }
+}
+</style>

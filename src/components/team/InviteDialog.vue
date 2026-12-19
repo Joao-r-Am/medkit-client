@@ -1,74 +1,105 @@
 <template>
-  <q-dialog v-model="openModel" @before-hide="resetForm">
-    <q-card style="width: 460px; max-width: 92vw">
-      <q-card-section>
-        <div class="text-h6 text-weight-bolder text-grey-8">
-          Convidar para a equipe
-        </div>
-        <p class="text-body2 text-grey-7 q-mt-xs q-mb-none">
-          Enviamos um convite por e-mail. O convite expira em 7 dias.
-        </p>
-      </q-card-section>
+  <q-dialog v-model="openModel" v-bind="sheetProps" @before-hide="resetForm">
+    <AppDialogShell
+      title="Convidar para a equipe"
+      subtitle="Mandamos um e-mail. O convite expira em 7 dias."
+      size="sm"
+      @close="openModel = false"
+    >
+      <q-form id="invite-form" class="mk-invite" @submit.prevent="submit">
+        <FormField label="E-mail" required for="invite-email">
+          <q-input
+            id="invite-email"
+            v-model="form.email"
+            type="email"
+            placeholder="pessoa@clinica.com"
+            outlined
+            :rules="[requiredField('Informe o e-mail'), validEmail]"
+            data-test="invite-email"
+          />
+        </FormField>
 
-      <q-form class="q-px-md" @submit.prevent="submit">
-        <q-input
-          v-model="form.email"
-          label="E-mail *"
-          type="email"
-          outlined
-          dense
-          :rules="[requiredField('Informe o e-mail'), validEmail]"
-          data-test="invite-email"
-        />
-        <q-select
-          v-model="form.role_id"
-          :options="roleOptions"
-          option-label="label"
-          option-value="value"
-          emit-value
-          map-options
-          outlined
-          dense
-          label="Papel *"
-          class="q-mt-sm"
-          :loading="loadingRoles"
-          :rules="[requiredField('Selecione o papel')]"
-          data-test="invite-role"
-        />
+        <fieldset class="mk-invite__roles" data-test="invite-role">
+          <legend class="mk-invite__legend">
+            Papel<span aria-hidden="true"> *</span>
+          </legend>
+
+          <p v-if="loadingRoles" class="mk-invite__hint">Carregando papéis…</p>
+
+          <label
+            v-for="option in roleOptions"
+            :key="option.value"
+            class="mk-invite__role"
+            :class="{
+              'mk-invite__role--active': form.role_id === option.value
+            }"
+            :data-test="`invite-role-${option.name}`"
+          >
+            <input
+              v-model="form.role_id"
+              type="radio"
+              name="invite-role"
+              :value="option.value"
+              class="mk-invite__radio"
+            />
+            <span class="mk-invite__role-text">
+              <strong>{{ option.label }}</strong>
+              <span>{{ option.description }}</span>
+            </span>
+          </label>
+
+          <p
+            v-if="roleMissing"
+            class="mk-invite__error"
+            role="alert"
+            data-test="role-missing"
+          >
+            Selecione o papel
+          </p>
+        </fieldset>
 
         <p
           v-if="rolesError"
-          class="text-caption text-negative q-mb-none"
+          class="mk-invite__error"
+          role="alert"
           data-test="roles-error"
         >
           {{ rolesError }}
         </p>
-
-        <q-card-actions align="right">
-          <q-btn flat no-caps label="Cancelar" @click="openModel = false" />
-          <q-btn
-            unelevated
-            no-caps
-            color="primary"
-            label="Enviar convite"
-            type="submit"
-            icon="send"
-            :loading="submitting"
-            data-test="submit-invite"
-          />
-        </q-card-actions>
       </q-form>
-    </q-card>
+
+      <template #actions>
+        <q-btn
+          flat
+          class="mk-btn-secondary"
+          label="Cancelar"
+          @click="openModel = false"
+        />
+        <q-btn
+          color="primary"
+          label="Enviar convite"
+          icon="sym_o_send"
+          type="submit"
+          form="invite-form"
+          :loading="submitting"
+          data-test="submit-invite"
+        />
+      </template>
+    </AppDialogShell>
   </q-dialog>
 </template>
 
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import { useQuasar } from "quasar";
+import AppDialogShell from "@/components/ui/AppDialogShell.vue";
+import FormField from "@/components/ui/FormField.vue";
+import { useSheetDialog } from "@/composables/useSheetDialog";
 import services from "@/services";
 import { useClinicStore } from "@/stores/clinic";
 import { errorCodeOf, errorStatusOf } from "@/utils/api-error";
 import { roleLabel } from "@/utils/roles";
+import { ROLE_DESCRIPTIONS, ROLE_ORDER } from "@/utils/team";
 
 defineOptions({ name: "InviteDialog" });
 
@@ -76,9 +107,15 @@ type ValidationRule = (value: unknown) => true | string;
 
 const openModel = defineModel<boolean>({ required: true });
 
+const props = defineProps<{
+  /** E-mail já preenchido (ex.: "Convidar de novo" um convite revogado). */
+  email?: string | undefined;
+}>();
+
 const emit = defineEmits<{ (e: "created"): void }>();
 
 const $q = useQuasar();
+const { sheetProps } = useSheetDialog();
 const clinicStore = useClinicStore();
 
 const form = ref({ email: "", role_id: "" });
@@ -86,6 +123,8 @@ const submitting = ref(false);
 const loadingRoles = ref(false);
 const rolesError = ref<string | null>(null);
 const roles = ref<{ id: string; name: string }[]>([]);
+/** Só aparece depois de tentar enviar sem papel. */
+const roleMissing = ref(false);
 
 /**
  * Só papéis de sistema são convidáveis, e o owner nunca é concedido por
@@ -94,13 +133,33 @@ const roles = ref<{ id: string; name: string }[]>([]);
 const roleOptions = computed(() =>
   roles.value
     .filter(role => role.name !== "owner")
-    .map(role => ({ label: roleLabel(role.name), value: role.id }))
+    .sort((a, b) => rank(a.name) - rank(b.name))
+    .map(role => ({
+      name: role.name,
+      label: roleLabel(role.name),
+      description: ROLE_DESCRIPTIONS[role.name] ?? "",
+      value: role.id
+    }))
+);
+
+function rank(name: string): number {
+  const index = ROLE_ORDER.indexOf(name);
+  return index === -1 ? ROLE_ORDER.length : index;
+}
+
+watch(
+  () => form.value.role_id,
+  value => {
+    if (value) roleMissing.value = false;
+  }
 );
 
 watch(
   openModel,
   open => {
-    if (open) void loadRoles();
+    if (!open) return;
+    form.value.email = props.email ?? "";
+    void loadRoles();
   },
   { immediate: true }
 );
@@ -182,6 +241,10 @@ function createErrorMessage(error: unknown): string {
 async function submit(): Promise<void> {
   const clinicId = clinicStore.state.activeContext?.clinic_id;
   if (!clinicId) return;
+  if (!form.value.role_id) {
+    roleMissing.value = true;
+    return;
+  }
 
   submitting.value = true;
   try {
@@ -212,5 +275,94 @@ function resetForm(): void {
   form.value = { email: "", role_id: "" };
   submitting.value = false;
   rolesError.value = null;
+  roleMissing.value = false;
 }
 </script>
+
+<style scoped lang="scss">
+.mk-invite {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.mk-invite__roles {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.mk-invite__legend {
+  margin-bottom: 6px;
+  padding: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--mk-muted);
+}
+
+.mk-invite__role {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-height: 44px;
+  padding: 12px 14px;
+  border: 1px solid var(--mk-line);
+  border-radius: 10px;
+  background: #fff;
+  cursor: pointer;
+
+  &:hover {
+    border-color: var(--mk-field);
+  }
+
+  &:focus-within {
+    outline: 2px solid var(--mk-sage);
+    outline-offset: 1px;
+  }
+
+  &--active {
+    border-color: var(--mk-sage);
+    background: var(--mk-sage-soft);
+  }
+}
+
+.mk-invite__radio {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 2px 0 0;
+  accent-color: var(--mk-sage);
+}
+
+.mk-invite__role-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+
+  strong {
+    font-weight: 700;
+    color: var(--mk-ink);
+  }
+
+  span {
+    font-size: 13px;
+    color: var(--mk-graphite);
+  }
+}
+
+.mk-invite__hint {
+  margin: 0;
+  font-size: 13px;
+  color: var(--mk-muted);
+}
+
+.mk-invite__error {
+  margin: 0;
+  font-size: 13px;
+  color: var(--mk-tile-text);
+}
+</style>

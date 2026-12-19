@@ -5,14 +5,15 @@ import { notifyMock } from "@/__tests__/setup";
 import InviteDialog from "@/components/team/InviteDialog.vue";
 import { notify } from "@/services/clinic-lifecycle";
 
-const { listMock, resendMock, revokeMock, rolesMock, createInvitationMock } =
-  vi.hoisted(() => ({
-    listMock: vi.fn(),
-    resendMock: vi.fn(),
-    revokeMock: vi.fn(),
-    rolesMock: vi.fn(),
-    createInvitationMock: vi.fn()
-  }));
+const mocks = vi.hoisted(() => ({
+  list: vi.fn(),
+  members: vi.fn(),
+  resend: vi.fn(),
+  revoke: vi.fn(),
+  roles: vi.fn(),
+  create: vi.fn(),
+  currentUser: { id: "u-me", name: "Joana" } as Record<string, unknown>
+}));
 
 // O setup global mocka o store; a página usa o store real (clinic_id via
 // contexto persistido no localStorage).
@@ -20,15 +21,19 @@ vi.mock("@/stores/clinic", async importOriginal => ({
   ...(await importOriginal())
 }));
 
+vi.mock("@/stores/user", () => ({
+  useUserStore: () => ({ state: { currentUser: mocks.currentUser } })
+}));
+
 vi.mock("@/services", () => ({
   default: {
     invitations: {
-      list: listMock,
-      resend: resendMock,
-      revoke: revokeMock,
-      create: createInvitationMock
+      list: mocks.list,
+      resend: mocks.resend,
+      revoke: mocks.revoke,
+      create: mocks.create
     },
-    clinics: { roles: rolesMock }
+    clinics: { roles: mocks.roles, members: mocks.members }
   }
 }));
 
@@ -37,74 +42,119 @@ vi.mock("@/components/layout/AppLayout.vue", () => ({
 }));
 
 const stubs = {
-  QCard: { template: "<div><slot /></div>" },
   QBtn: {
     template:
       '<button v-bind="$attrs" @click="$emit(\'click\')">{{ label }}<slot /></button>',
-    props: [
-      "label",
-      "icon",
-      "flat",
-      "dense",
-      "outline",
-      "unelevated",
-      "noCaps",
-      "color",
-      "loading"
-    ],
+    props: ["label", "icon", "loading", "color", "flat"],
     emits: ["click"]
   },
-  QIcon: { template: "<span />", props: ["name", "size", "color"] },
-  QChip: {
-    template: "<span><slot /></span>",
-    props: ["color", "textColor", "dense", "noCaps", "outline"]
-  },
-  QSkeleton: {
-    template: '<div data-testid="skeleton" />',
-    props: ["type", "width", "height"]
-  },
-  QSelect: {
-    props: ["modelValue", "options", "optionLabel", "optionValue", "label"],
-    emits: ["update:modelValue"],
+  QIcon: { template: "<span />", props: ["name", "size"] },
+  QSkeleton: { template: "<div />", props: ["type", "width", "size"] },
+  QMenu: { template: "<div><slot /></div>" },
+  QList: { template: "<div><slot /></div>" },
+  QItem: {
+    props: { clickable: Boolean, disable: Boolean },
+    emits: ["click"],
     template:
-      '<div><button v-for="o in options" :key="o.value" @click="$emit(\'update:modelValue\', o.value)">{{ o.label }}</button></div>'
+      '<div role="menuitem" :aria-disabled="disable ? \'true\' : undefined" @click="!disable && $emit(\'click\')"><slot /></div>'
   },
-  QDialog: {
+  QItemSection: { template: "<span><slot /></span>" },
+  QInput: {
     props: ["modelValue"],
-    template: "<div><slot /></div>"
-  }
+    emits: ["update:model-value"],
+    template:
+      '<input data-test="search" :value="modelValue" @input="$emit(\'update:model-value\', $event.target.value)" />'
+  },
+  QDialog: { props: ["modelValue"], template: "<div><slot /></div>" },
+  QForm: { template: "<form><slot /></form>" }
 };
 
 async function mountPage() {
   const { default: TeamPage } = await import("@/pages/team.vue");
-  return mount(TeamPage, {
-    global: { stubs }
+  const wrapper = mount(TeamPage, {
+    global: { stubs, directives: { ClosePopup: {} } }
   });
+  await flushPromises();
+  return wrapper;
 }
+
+const inDays = (days: number) =>
+  new Date(Date.now() + days * 86_400_000).toISOString();
 
 function invitation(overrides: Record<string, unknown> = {}) {
   return {
     id: "i1",
     clinic_id: "c1",
-    email: "membro@medkit.com",
+    email: "nova@medkit.com",
     status: "pending",
-    expires_at: new Date(Date.now() + 86_400_000).toISOString(),
+    expires_at: inDays(2),
     accepted_at: null,
-    role: { id: "r1", name: "professional" },
-    invited_by: { id: "u1", name: "Ana" },
+    role: { id: "r-op", name: "operator" },
+    invited_by: { id: "u-me", name: "Joana" },
     ...overrides
   };
+}
+
+function member(overrides: Record<string, unknown> = {}) {
+  return {
+    membership_id: "m1",
+    status: "active",
+    user: { id: "u-me", name: "Joana", lastname: "Lima", email: "joana@x.com" },
+    roles: [{ id: "r-owner", name: "owner" }],
+    ...overrides
+  };
+}
+
+const TEAM = {
+  members: [
+    member(),
+    member({
+      membership_id: "m2",
+      user: { id: "u2", name: "Bruno", lastname: "Reis", email: "bruno@x.com" },
+      roles: [{ id: "r-prof", name: "professional" }]
+    })
+  ],
+  invitations: [
+    invitation(),
+    invitation({
+      id: "i2",
+      email: "bruno@x.com",
+      status: "accepted",
+      accepted_at: "2026-11-19T12:00:00.000Z"
+    }),
+    invitation({ id: "i3", email: "saiu@x.com", status: "revoked" })
+  ]
+};
+
+type Wrapper = Awaited<ReturnType<typeof mountPage>>;
+
+const rowKeys = (wrapper: Wrapper) =>
+  wrapper
+    .findAll("[data-test^='row-']")
+    .filter(row => row.attributes("data-test") !== "row-status")
+    .map(row => row.attributes("data-test"));
+
+async function clickChip(wrapper: Wrapper, label: string) {
+  await wrapper
+    .findAll("button.mk-chip")
+    .find(button => button.text() === label)!
+    .trigger("click");
+  await flushPromises();
+}
+
+function setPermissions(permissions: string[]) {
+  const context = JSON.parse(localStorage.getItem("clinic")!);
+  localStorage.setItem("clinic", JSON.stringify({ ...context, permissions }));
 }
 
 describe("pages/team", () => {
   beforeEach(() => {
     setActivePinia(createPinia());
-    listMock.mockReset();
-    resendMock.mockReset();
-    revokeMock.mockReset();
-    rolesMock.mockReset();
-    createInvitationMock.mockReset();
+    vi.clearAllMocks();
     notifyMock.mockReset();
+    mocks.members.mockResolvedValue(TEAM.members);
+    mocks.list.mockResolvedValue(TEAM.invitations);
+    mocks.roles.mockResolvedValue([]);
     localStorage.clear();
     localStorage.setItem(
       "clinic",
@@ -112,18 +162,13 @@ describe("pages/team", () => {
         membership_id: "m1",
         clinic_id: "c1",
         clinic: { id: "c1", name: "Clínica X", max_users: 5 },
-        permissions: ["team.invite"]
+        permissions: ["team.read", "team.invite", "team.manage"]
       })
     );
   });
 
-  function setPermissions(permissions: string[]) {
-    const context = JSON.parse(localStorage.getItem("clinic")!);
-    localStorage.setItem("clinic", JSON.stringify({ ...context, permissions }));
-  }
-
   it("mostra skeletons enquanto carrega", async () => {
-    listMock.mockReturnValue(new Promise(() => {}));
+    mocks.members.mockReturnValue(new Promise(() => {}));
 
     const wrapper = await mountPage();
 
@@ -131,189 +176,219 @@ describe("pages/team", () => {
     wrapper.unmount();
   });
 
-  it("mostra estado vazio com ação de convidar", async () => {
-    listMock.mockResolvedValue([]);
-
+  it("lista membros e convites numa lista só, você primeiro", async () => {
     const wrapper = await mountPage();
-    await flushPromises();
 
-    expect(wrapper.text()).toContain("Nenhum convite ainda");
-    expect(wrapper.find('[data-test="empty-invite"]').exists()).toBe(true);
-    wrapper.unmount();
-  });
-
-  it("lista convites com papel, convidante e status derivado", async () => {
-    listMock.mockResolvedValue([
-      invitation(),
-      invitation({
-        id: "i2",
-        email: "velho@medkit.com",
-        expires_at: "2020-01-01T00:00:00.000Z"
-      }),
-      invitation({ id: "i3", status: "accepted", email: "ok@medkit.com" })
+    expect(rowKeys(wrapper)).toEqual([
+      "row-member:m1",
+      "row-member:m2",
+      "row-invitation:i1",
+      "row-invitation:i3"
     ]);
+    expect(wrapper.text()).toContain(
+      "Quem tem acesso à Clínica X e com qual papel."
+    );
 
-    const wrapper = await mountPage();
-    await flushPromises();
+    const me = wrapper.find('[data-test="row-member:m1"]');
+    expect(me.text()).toContain("Joana Lima");
+    expect(me.text()).toContain("Você");
+    expect(me.text()).toContain("Proprietário");
+    // sem menu na própria linha
+    expect(me.find('[data-test^="menu-"]').exists()).toBe(false);
 
-    expect(wrapper.text()).toContain("membro@medkit.com");
-    expect(wrapper.text()).toContain("Profissional");
-    expect(wrapper.text()).toContain("Convidado por Ana");
-    expect(wrapper.text()).toContain("Pendente");
-    expect(wrapper.text()).toContain("Expirado");
-    expect(wrapper.text()).toContain("Aceito");
-    expect(wrapper.find('[data-test="resend-i3"]').exists()).toBe(false);
+    const bruno = wrapper.find('[data-test="row-member:m2"]');
+    expect(bruno.text()).toContain(
+      "Convidado por Joana · aceito em 19/11/2026"
+    );
+    expect(bruno.find('[data-test="row-status"]').text()).toBe("Ativo");
+
+    expect(
+      wrapper
+        .find('[data-test="row-invitation:i1"] [data-test="row-status"]')
+        .text()
+    ).toBe("Aguardando aceite");
+    expect(
+      wrapper
+        .find('[data-test="row-invitation:i3"] [data-test="row-status"]')
+        .text()
+    ).toBe("Revogado");
     wrapper.unmount();
   });
 
-  it("filtra por status", async () => {
-    listMock.mockResolvedValue([
-      invitation(),
-      invitation({ id: "i2", status: "accepted", email: "aceito@medkit.com" })
-    ]);
-
+  it("filtra por status e busca por nome ou e-mail", async () => {
     const wrapper = await mountPage();
+
+    await clickChip(wrapper, "Pendentes");
+    expect(rowKeys(wrapper)).toEqual(["row-invitation:i1"]);
+
+    await clickChip(wrapper, "Todos");
+    await wrapper.find('[data-test="search"]').setValue("bruno");
     await flushPromises();
+    expect(rowKeys(wrapper)).toEqual(["row-member:m2"]);
 
-    const acceptedFilter = wrapper
-      .findAll("button")
-      .find(button => button.text() === "Aceitos")!;
-    await acceptedFilter.trigger("click");
-
-    expect(wrapper.text()).toContain("aceito@medkit.com");
-    expect(wrapper.text()).not.toContain("membro@medkit.com");
-    wrapper.unmount();
-  });
-
-  it("reenvia o convite e recarrega a lista", async () => {
-    listMock.mockResolvedValue([invitation()]);
-    resendMock.mockResolvedValue(invitation());
-
-    const wrapper = await mountPage();
+    await wrapper.find('[data-test="search"]').setValue("ninguem");
     await flushPromises();
-
-    await wrapper.find('[data-test="resend-i1"]').trigger("click");
-    await flushPromises();
-
-    expect(resendMock).toHaveBeenCalledWith("c1", "i1");
-    expect(listMock).toHaveBeenCalledTimes(2);
-    expect(notifyMock).toHaveBeenCalledWith(
-      expect.objectContaining({ type: "positive" })
+    expect(wrapper.find('[data-test="team-empty"]').text()).toContain(
+      "Ninguém com esses filtros"
     );
     wrapper.unmount();
   });
 
-  it("revoga após confirmação e recarrega a lista", async () => {
-    listMock.mockResolvedValue([invitation()]);
-    revokeMock.mockResolvedValue(invitation({ status: "revoked" }));
-
+  it("reenvia o convite pelo menu e recarrega", async () => {
+    mocks.resend.mockResolvedValue({});
     const wrapper = await mountPage();
+
+    await wrapper.find('[data-test="resend-i1"]').trigger("click");
     await flushPromises();
 
-    await wrapper.find('[data-test="revoke-i1"]').trigger("click");
-    await wrapper.find('[data-test="confirm-revoke"]').trigger("click");
-    await flushPromises();
-
-    expect(revokeMock).toHaveBeenCalledWith("c1", "i1");
-    expect(listMock).toHaveBeenCalledTimes(2);
+    expect(mocks.resend).toHaveBeenCalledWith("c1", "i1");
+    expect(notifyMock).toHaveBeenCalledWith(
+      expect.objectContaining({ message: "Convite reenviado!" })
+    );
+    expect(mocks.list).toHaveBeenCalledTimes(2);
     wrapper.unmount();
   });
 
-  it("exibe o limite de usuários da clínica ativa", async () => {
-    listMock.mockResolvedValue([]);
-
+  it("revoga após confirmar e recarrega", async () => {
+    mocks.revoke.mockResolvedValue({});
     const wrapper = await mountPage();
+
+    await wrapper.find('[data-test="revoke-i1"]').trigger("click");
+    expect(wrapper.text()).toContain(
+      "O link de nova@medkit.com deixará de funcionar."
+    );
+
+    await wrapper.find('[data-test="confirm-revoke"]').trigger("click");
     await flushPromises();
 
-    expect(wrapper.find('[data-test="team-limit"]').text()).toContain(
+    expect(mocks.revoke).toHaveBeenCalledWith("c1", "i1");
+    expect(mocks.list).toHaveBeenCalledTimes(2);
+    wrapper.unmount();
+  });
+
+  it("Convidar de novo abre o convite com o e-mail do revogado", async () => {
+    const wrapper = await mountPage();
+
+    await wrapper.find('[data-test="reinvite-i3"]').trigger("click");
+    await flushPromises();
+
+    const dialog = wrapper.findComponent(InviteDialog);
+    expect(dialog.props()).toMatchObject({
+      modelValue: true,
+      email: "saiu@x.com"
+    });
+    wrapper.unmount();
+  });
+
+  it("membros: trocar papel e remover aparecem como Em breve", async () => {
+    const wrapper = await mountPage();
+
+    const item = wrapper.find('[data-test="change-role-member:m2"]');
+    expect(item.attributes("aria-disabled")).toBe("true");
+    expect(item.text()).toContain("Em breve");
+    wrapper.unmount();
+  });
+
+  it("sem team.manage não oferece reenviar nem revogar", async () => {
+    setPermissions(["team.read", "team.invite"]);
+    const wrapper = await mountPage();
+
+    expect(wrapper.find('[data-test="open-invite"]').exists()).toBe(true);
+    expect(wrapper.find('[data-test="resend-i1"]').exists()).toBe(false);
+    expect(wrapper.find('[data-test="revoke-i1"]').exists()).toBe(false);
+    expect(wrapper.find('[data-test="menu-invitation:i1"]').exists()).toBe(
+      false
+    );
+    expect(wrapper.find('[data-test="pending-resend"]').exists()).toBe(false);
+    // o revogado ainda pode ser convidado de novo
+    expect(wrapper.find('[data-test="reinvite-i3"]').exists()).toBe(true);
+    wrapper.unmount();
+  });
+
+  it("só leitura: sem Convidar e sem ações de convite", async () => {
+    setPermissions(["team.read"]);
+    const wrapper = await mountPage();
+
+    expect(wrapper.find('[data-test="open-invite"]').exists()).toBe(false);
+    expect(wrapper.find('[data-test="reinvite-i3"]').exists()).toBe(false);
+    wrapper.unmount();
+  });
+
+  it("aviso de convites aguardando com o que expira primeiro", async () => {
+    mocks.list.mockResolvedValue([
+      invitation({ id: "late", email: "depois@x.com", expires_at: inDays(6) }),
+      invitation({ id: "soon", email: "antes@x.com", expires_at: inDays(1) }),
+      invitation({ id: "old", email: "velho@x.com", expires_at: inDays(-1) })
+    ]);
+    mocks.resend.mockResolvedValue({});
+    const wrapper = await mountPage();
+
+    const notice = wrapper.find('[data-test="pending-notice"]');
+    expect(notice.text()).toContain("2 convites aguardando");
+    expect(notice.text()).toContain("antes@x.com ainda não aceitou");
+    expect(
+      wrapper
+        .find('[data-test="row-invitation:old"] [data-test="row-status"]')
+        .text()
+    ).toBe("Expirado");
+
+    await wrapper.find('[data-test="pending-resend"]').trigger("click");
+    await flushPromises();
+    expect(mocks.resend).toHaveBeenCalledWith("c1", "soon");
+    wrapper.unmount();
+  });
+
+  it("explica os papéis com textos das permissões reais", async () => {
+    const wrapper = await mountPage();
+
+    const card = wrapper.find('[data-test="roles-card"]').text();
+    expect(card).toContain("Proprietário");
+    expect(card).toContain("Não vê a equipe");
+    expect(card).not.toContain("só a própria agenda");
+    wrapper.unmount();
+  });
+
+  it("mostra o limite de usuários da clínica", async () => {
+    const wrapper = await mountPage();
+
+    expect(wrapper.find('[data-test="team-limit"]').text()).toBe(
       "Limite da clínica: 5 usuários"
     );
     wrapper.unmount();
   });
 
-  it("não exibe limite quando a clínica não define max_users", async () => {
-    localStorage.setItem(
-      "clinic",
-      JSON.stringify({
-        membership_id: "m1",
-        clinic_id: "c1",
-        clinic: { id: "c1", name: "Clínica X" }
-      })
+  it("erro com Tentar de novo", async () => {
+    mocks.members.mockRejectedValueOnce({ response: { status: 403 } });
+    const wrapper = await mountPage();
+
+    expect(wrapper.find('[data-test="load-error"]').text()).toContain(
+      "Você não tem permissão para ver a equipe desta clínica."
     );
-    listMock.mockResolvedValue([]);
 
-    const wrapper = await mountPage();
+    await wrapper.find('[data-test="load-error-retry"]').trigger("click");
     await flushPromises();
 
-    expect(wrapper.find('[data-test="team-limit"]').exists()).toBe(false);
+    expect(wrapper.find('[data-test="load-error"]').exists()).toBe(false);
+    expect(rowKeys(wrapper)).toHaveLength(4);
     wrapper.unmount();
   });
 
-  it("mostra erro com opção de tentar novamente", async () => {
-    listMock.mockRejectedValue(new Error("boom"));
-
+  it("troca de clínica limpa filtros, fecha o convite e recarrega", async () => {
     const wrapper = await mountPage();
-    await flushPromises();
 
-    expect(wrapper.text()).toContain("Não foi possível carregar os convites.");
-    listMock.mockResolvedValue([invitation()]);
-    await wrapper
-      .findAll("button")
-      .find(button => button.text().includes("Tentar novamente"))!
-      .trigger("click");
-    await flushPromises();
-
-    expect(wrapper.text()).toContain("membro@medkit.com");
-    wrapper.unmount();
-  });
-
-  it("esconde Convidar sem team.invite ou team.manage", async () => {
-    setPermissions([]);
-    listMock.mockResolvedValue([]);
-
-    const wrapper = await mountPage();
-    await flushPromises();
-
-    expect(wrapper.find('[data-test="open-invite"]').exists()).toBe(false);
-    expect(wrapper.find('[data-test="empty-invite"]').exists()).toBe(false);
-    wrapper.unmount();
-  });
-
-  it("mostra Convidar com team.manage", async () => {
-    setPermissions(["team.manage"]);
-    listMock.mockResolvedValue([]);
-
-    const wrapper = await mountPage();
-    await flushPromises();
-
-    expect(wrapper.find('[data-test="open-invite"]').exists()).toBe(true);
-    wrapper.unmount();
-  });
-
-  it("reseta filtro e diálogo na troca de clínica", async () => {
-    listMock.mockResolvedValue([invitation()]);
-
-    const wrapper = await mountPage();
-    await flushPromises();
-
-    await wrapper
-      .findAll("button")
-      .find(button => button.text() === "Aceitos")!
-      .trigger("click");
-    expect(wrapper.text()).toContain("Nenhum convite neste status");
-
+    await clickChip(wrapper, "Revogados");
     await wrapper.find('[data-test="open-invite"]').trigger("click");
     await flushPromises();
     const dialog = wrapper.findComponent(InviteDialog);
-    const modelValue = () =>
-      (dialog.props() as { modelValue: boolean }).modelValue;
-    expect(modelValue()).toBe(true);
+    expect((dialog.props() as { modelValue: boolean }).modelValue).toBe(true);
 
+    const before = mocks.members.mock.calls.length;
     notify();
     await flushPromises();
 
-    expect(wrapper.text()).toContain("Nenhum convite ainda");
-    expect(modelValue()).toBe(false);
+    expect((dialog.props() as { modelValue: boolean }).modelValue).toBe(false);
+    expect(rowKeys(wrapper)).toHaveLength(4);
+    expect(mocks.members.mock.calls.length).toBe(before + 1);
     wrapper.unmount();
   });
 });

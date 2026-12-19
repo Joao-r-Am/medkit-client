@@ -1,5 +1,6 @@
 import { flushPromises, mount } from "@vue/test-utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { Component } from "vue";
 import { notifyMock } from "@/__tests__/setup";
 
 const { rolesMock, createMock } = vi.hoisted(() => ({
@@ -42,6 +43,7 @@ const stubs = {
     template:
       '<div><button type="button" v-for="o in options" :key="o.value" @click="$emit(\'update:modelValue\', o.value)">{{ o.label }}</button></div>'
   },
+  QIcon: { template: "<i />" },
   QBtn: {
     template:
       "<button :type=\"type || 'button'\" @click=\"$emit('click')\">{{ label }}</button>",
@@ -72,15 +74,51 @@ describe("components/team/InviteDialog", () => {
     ]);
   });
 
-  it("oferece só papéis de sistema convidáveis (sem owner)", async () => {
+  it("oferece só papéis de sistema convidáveis (sem owner), explicados", async () => {
     const wrapper = await mountDialog();
     await flushPromises();
 
-    const buttons = wrapper.findAll("button").map(button => button.text());
-    expect(buttons).toContain("Administrador");
-    expect(buttons).toContain("Profissional");
-    expect(buttons).not.toContain("Proprietário");
-    expect(buttons).not.toContain("custom");
+    const roles = wrapper.findAll(".mk-invite__role strong").map(n => n.text());
+    expect(roles).toEqual(["Administrador", "Profissional"]);
+    expect(wrapper.find('[data-test="invite-role-admin"]').text()).toContain(
+      "Configurações, cadastros e equipe"
+    );
+    expect(wrapper.text()).not.toContain("Proprietário");
+    expect(wrapper.text()).not.toContain("custom");
+    wrapper.unmount();
+  });
+
+  it("não envia sem papel e avisa no próprio campo", async () => {
+    const wrapper = await mountDialog();
+    await flushPromises();
+
+    await wrapper.find('[data-test="invite-email"]').setValue("a@b.com");
+    await wrapper.find("form").trigger("submit");
+    await flushPromises();
+
+    expect(createMock).not.toHaveBeenCalled();
+    expect(wrapper.find('[data-test="role-missing"]').exists()).toBe(true);
+
+    await wrapper.find('[data-test="invite-role-admin"] input').setValue(true);
+    expect(wrapper.find('[data-test="role-missing"]').exists()).toBe(false);
+    wrapper.unmount();
+  });
+
+  it("abre com o e-mail preenchido (convidar de novo)", async () => {
+    const { default: InviteDialog } =
+      await import("@/components/team/InviteDialog.vue");
+    // oxlint não infere as props do defineModel em .vue (ver WeeklyAgenda.spec).
+    const wrapper = mount(InviteDialog as Component, {
+      props: { modelValue: false, email: "saiu@x.com" },
+      global: { stubs }
+    });
+    await wrapper.setProps({ modelValue: true });
+    await flushPromises();
+
+    expect(
+      (wrapper.find('[data-test="invite-email"]').element as HTMLInputElement)
+        .value
+    ).toBe("saiu@x.com");
     wrapper.unmount();
   });
 
@@ -94,9 +132,8 @@ describe("components/team/InviteDialog", () => {
       .find('[data-test="invite-email"]')
       .setValue("  Novo@MedKit.com ");
     await wrapper
-      .findAll("button")
-      .find(button => button.text() === "Profissional")!
-      .trigger("click");
+      .find('[data-test="invite-role-professional"] input')
+      .setValue(true);
     await wrapper.find("form").trigger("submit");
     await flushPromises();
 
@@ -120,12 +157,8 @@ describe("components/team/InviteDialog", () => {
 
     await wrapper.find('[data-test="invite-email"]').setValue("a@b.com");
     await wrapper
-      .findAll("button")
-      .find(
-        button =>
-          button.text() === "Operador" || button.text() === "Profissional"
-      )!
-      .trigger("click");
+      .find('[data-test="invite-role-professional"] input')
+      .setValue(true);
     await wrapper.find("form").trigger("submit");
     await flushPromises();
 
@@ -151,12 +184,8 @@ describe("components/team/InviteDialog", () => {
 
     await wrapper.find('[data-test="invite-email"]').setValue("a@b.com");
     await wrapper
-      .findAll("button")
-      .find(
-        button =>
-          button.text() === "Operador" || button.text() === "Profissional"
-      )!
-      .trigger("click");
+      .find('[data-test="invite-role-professional"] input')
+      .setValue(true);
     await wrapper.find("form").trigger("submit");
     await flushPromises();
 
@@ -182,12 +211,8 @@ describe("components/team/InviteDialog", () => {
 
     await wrapper.find('[data-test="invite-email"]').setValue("a@b.com");
     await wrapper
-      .findAll("button")
-      .find(
-        button =>
-          button.text() === "Operador" || button.text() === "Profissional"
-      )!
-      .trigger("click");
+      .find('[data-test="invite-role-professional"] input')
+      .setValue(true);
     await wrapper.find("form").trigger("submit");
     await flushPromises();
 
