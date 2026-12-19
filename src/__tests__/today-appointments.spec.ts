@@ -2,9 +2,18 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const { getListMock } = vi.hoisted(() => ({ getListMock: vi.fn() }));
 
-vi.mock("@/services/index", () => ({
-  default: { appointments: { getList: getListMock } }
-}));
+vi.mock("@/services/index", async () => {
+  const { convertPage } = await import("@/__tests__/helpers/service-shape");
+  const { normalizeAppointment } =
+    await vi.importActual<typeof import("@/utils/api-shape")>(
+      "@/utils/api-shape"
+    );
+  return {
+    default: {
+      appointments: { getList: convertPage(getListMock, normalizeAppointment) }
+    }
+  };
+});
 
 import { clearCache, loadTodayAppointmentsCount } from "@/services/queries";
 

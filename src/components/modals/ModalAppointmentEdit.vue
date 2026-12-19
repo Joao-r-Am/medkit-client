@@ -208,6 +208,13 @@ import { isSlotBlocked, isSlotTaken } from "@/utils/appointment-utils";
 import { validateSelection, validateTime } from "@/utils/validators";
 import { formatTime, toDateKey } from "@/utils/date";
 import services from "@/services";
+import type {
+  AppointmentPayload,
+  IExam,
+  IPatient,
+  IProcedure,
+  IProfessional
+} from "@/interfaces/models";
 import toasty from "@/utils/toast";
 
 defineOptions({ name: "ModalAppointmentEdit" });
@@ -233,7 +240,6 @@ const formRef = ref<QForm | null>(null);
 const { sheetProps } = useSheetDialog();
 const { activeClinicName, hasActiveClinic } = useSession();
 
-type Option = Record<string, unknown>;
 type Slot = {
   id: string;
   professionalId?: string;
@@ -273,10 +279,11 @@ function validateEndTimeRule() {
 const state = reactive({
   isLoading: false,
   isLoadingData: false,
-  patients: [] as Option[],
-  professionals: [] as Option[],
-  exams: [] as Option[],
-  procedures: [] as Option[],
+  // Os selects buscam no servidor (`resource`); a lista local fica vazia.
+  patients: [] as IPatient[],
+  professionals: [] as IProfessional[],
+  exams: [] as IExam[],
+  procedures: [] as IProcedure[],
   slots: [] as Slot[],
   professional_names: new Map<string, string>(),
   schedule_slot_id: null as string | null,
@@ -408,19 +415,19 @@ async function loadAppointment(id: string) {
     return;
   }
 
-  state.patient_id.value = data.patientId ?? "";
-  state.professional_id.value = data.professionalId ?? "";
-  state.exam_id.value = data.examId ?? "";
-  state.procedure_id.value = data.procedureId ?? "";
+  state.patient_id.value = data.patient_id ?? "";
+  state.professional_id.value = data.professional_id ?? "";
+  state.exam_id.value = data.exam_id ?? "";
+  state.procedure_id.value = data.procedure_id ?? "";
   state.status.value = data.status ?? "";
   state.notes.value = data.notes ?? "";
-  state.schedule_slot_id = data.scheduleSlotId ?? null;
-  if (data.startTime) {
-    state.date.value = new Date(data.startTime);
-    state.start_time.value = new Date(data.startTime);
+  state.schedule_slot_id = data.schedule_slot_id ?? null;
+  if (data.start_time) {
+    state.date.value = new Date(data.start_time);
+    state.start_time.value = new Date(data.start_time);
   }
-  if (data.endTime) {
-    state.end_time.value = new Date(data.endTime);
+  if (data.end_time) {
+    state.end_time.value = new Date(data.end_time);
   }
 }
 
@@ -456,7 +463,7 @@ async function handleSubmit() {
       return;
     }
 
-    const payload: Record<string, unknown> = {
+    const payload: AppointmentPayload = {
       patient_id: state.patient_id.value,
       professional_id: state.professional_id.value,
       exam_id: state.exam_id.value || undefined,

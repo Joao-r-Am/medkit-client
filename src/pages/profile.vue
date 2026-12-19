@@ -247,7 +247,7 @@ const fullName = computed(() =>
 const email = computed(() => text(user.value.email));
 
 const memberSince = computed(() => {
-  const raw = text(user.value.created_at) || text(user.value.createdAt);
+  const raw = text(user.value.created_at);
   const date = raw ? new Date(raw) : null;
   if (!date || Number.isNaN(date.getTime())) return "";
   return new Intl.DateTimeFormat("pt-BR", {

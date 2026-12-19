@@ -131,12 +131,12 @@ import {
   useRegistryList
 } from "@/composables/useRegistryList";
 import services from "@/services";
+import type { IProfessional } from "@/interfaces/models";
 import {
   invalidate,
   isStaleError,
   loadAllScheduleSlots,
-  loadProfessionals,
-  type RegistryRow
+  loadProfessionals
 } from "@/services/queries";
 import { useClinicStore } from "@/stores/clinic";
 import { professionalColor } from "@/utils/appointment-utils";
@@ -158,7 +158,7 @@ const NOWRAP = {
   headerClasses: "app-table__nowrap"
 };
 
-const columns: QTableColumn[] = [
+const columns: QTableColumn<IProfessional>[] = [
   { name: "name", label: "Profissional", field: "name", align: "left" },
   {
     name: "registration_number",
@@ -181,7 +181,7 @@ const columns: QTableColumn[] = [
     ...NOWRAP
   },
   { name: "agenda", label: "Agenda", field: "id", align: "left", ...NOWRAP },
-  { name: "actions", label: "Ações", field: "actions", align: "right" }
+  { name: "actions", label: "Ações", field: "id", align: "right" }
 ];
 
 const $q = useQuasar();
@@ -215,7 +215,7 @@ async function loadAgendaOwners(): Promise<void> {
           const start = slot.start_time ? new Date(slot.start_time) : null;
           return start !== null && start.getTime() >= today.getTime();
         })
-        .map(slot => String(slot.professional_id))
+        .map(slot => slot.professional_id)
     );
   } catch (error) {
     if (isStaleError(error)) return;
@@ -226,9 +226,7 @@ async function loadAgendaOwners(): Promise<void> {
 const specialtyOptions = computed(() =>
   [
     ...new Set(
-      items.value
-        .map(item => String(item.specialty ?? "").trim())
-        .filter(Boolean)
+      items.value.map(item => (item.specialty ?? "").trim()).filter(Boolean)
     )
   ]
     .sort((a, b) => a.localeCompare(b, "pt-BR"))
@@ -247,13 +245,10 @@ function clearFilters() {
 
 const visible = computed(() =>
   items.value.filter(item => {
-    if (
-      specialty.value &&
-      String(item.specialty ?? "").trim() !== specialty.value
-    ) {
+    if (specialty.value && (item.specialty ?? "").trim() !== specialty.value) {
       return false;
     }
-    const hasAgenda = withAgenda.value.has(String(item.id));
+    const hasAgenda = withAgenda.value.has(item.id);
     if (agenda.value === "with" && !hasAgenda) return false;
     if (agenda.value === "without" && hasAgenda) return false;
     return matchesSearch(search.value, [
@@ -276,7 +271,9 @@ function reload() {
   void loadAgendaOwners();
 }
 
-function openModal(props: Record<string, unknown>) {
+type ModalProps = { title: string; professional_id?: string };
+
+function openModal(props: ModalProps) {
   $q.dialog({
     component: ModalProfessionalEdit,
     componentProps: props
@@ -290,14 +287,14 @@ function createProfessional() {
   openModal({ title: "Novo profissional" });
 }
 
-function editProfessional(row: RegistryRow) {
-  openModal({ title: "Editar profissional", professional_id: String(row.id) });
+function editProfessional(row: IProfessional) {
+  openModal({ title: "Editar profissional", professional_id: row.id });
 }
 
-async function deleteProfessional(row: RegistryRow) {
+async function deleteProfessional(row: IProfessional) {
   const removed = await removeRegistry({
-    question: `Excluir o profissional "${String(row.name ?? "")}"?`,
-    destroy: () => services.professionals.destroy(String(row.id)),
+    question: `Excluir o profissional "${row.name}"?`,
+    destroy: () => services.professionals.destroy(row.id),
     success: "Profissional excluído com sucesso!",
     failure: "Erro ao excluir profissional",
     cacheKey: "registrations:professionals"

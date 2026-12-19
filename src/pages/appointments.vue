@@ -535,7 +535,11 @@ function afterSave() {
   void loadSupportData();
 }
 
-function openAppointmentModal(props: Record<string, unknown>) {
+type AppointmentModalProps = InstanceType<
+  typeof ModalAppointmentEdit
+>["$props"];
+
+function openAppointmentModal(props: AppointmentModalProps) {
   $q.dialog({ component: ModalAppointmentEdit, componentProps: props }).onOk(
     afterSave
   );
@@ -595,21 +599,19 @@ function createFromSlot(slot: CalendarSlot) {
   });
 }
 
-function editAppointment(data: CalendarAppointment | Record<string, unknown>) {
+function editAppointment(data: CalendarAppointment) {
   openAppointmentModal({
-    appointment_id: String(data.id),
+    appointment_id: data.id,
     title: "Editar agendamento"
   });
 }
 
-async function deleteAppointment(
-  data: CalendarAppointment | Record<string, unknown>
-) {
+async function deleteAppointment(data: CalendarAppointment) {
   const confirmed = await confirmDelete("Excluir este agendamento?");
   if (!confirmed) return;
 
   try {
-    await services.appointments.destroy(String(data.id));
+    await services.appointments.destroy(data.id);
     toasty.successToasty({ title: "Agendamento excluído", msg: "Sucesso" });
     afterSave();
   } catch (err) {

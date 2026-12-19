@@ -1,22 +1,29 @@
 import { mount } from "@vue/test-utils";
 import { describe, expect, it } from "vitest";
 import type { QTableColumn } from "quasar";
-import AppTable from "@/components/tables/AppTable.vue";
+import type { Component } from "vue";
+import AppTableComponent from "@/components/tables/AppTable.vue";
+
+// Componente genérico: o `mount` não infere o tipo da linha.
+const AppTable = AppTableComponent as Component;
 
 /*
  * O `q-table`/`q-skeleton` não resolvem neste ambiente (o setup mocka o
  * módulo `quasar`), então viram elementos nativos. O que se testa aqui é a
  * alternância skeleton ↔ tabela e a herança da classe da página para a raiz.
  */
-const columns: QTableColumn[] = [
+type Row = { id: string; name?: string };
+
+const columns: QTableColumn<Row>[] = [
   { name: "name", label: "Nome", field: "name", align: "left" },
-  { name: "actions", label: "", field: "actions", align: "right" }
+  { name: "actions", label: "", field: "id", align: "right" }
 ];
+const noRows: Row[] = [];
 
 function mountTable(loading: boolean) {
   return mount(AppTable, {
     attrs: { class: "col app-table-frame" },
-    props: { rows: [], columns, loading }
+    props: { rows: noRows, columns, loading }
   });
 }
 

@@ -104,11 +104,8 @@ import {
   useRegistryList
 } from "@/composables/useRegistryList";
 import services from "@/services";
-import {
-  invalidate,
-  loadProcedures,
-  type RegistryRow
-} from "@/services/queries";
+import type { IProcedure } from "@/interfaces/models";
+import { invalidate, loadProcedures } from "@/services/queries";
 import { useClinicStore } from "@/stores/clinic";
 import { matchesSearch } from "@/utils/text";
 
@@ -126,7 +123,7 @@ const NOWRAP = {
   headerClasses: "app-table__nowrap"
 };
 
-const columns: QTableColumn[] = [
+const columns: QTableColumn<IProcedure>[] = [
   { name: "name", label: "Procedimento", field: "name", align: "left" },
   {
     name: "description",
@@ -141,7 +138,7 @@ const columns: QTableColumn[] = [
     align: "left",
     ...NOWRAP
   },
-  { name: "actions", label: "Ações", field: "actions", align: "right" }
+  { name: "actions", label: "Ações", field: "id", align: "right" }
 ];
 
 const $q = useQuasar();
@@ -154,7 +151,7 @@ const { items, truncated, loading, hasError, fetch } =
 const search = ref("");
 const duration = ref<DurationFilter>("");
 
-function durationOf(row: RegistryRow): number {
+function durationOf(row: IProcedure): number {
   const value = Number(row.duration_minutes ?? 0);
   return Number.isFinite(value) && value > 0 ? value : 0;
 }
@@ -183,7 +180,9 @@ const subtitle = computed(() => {
   return countLabel(items.value.length, "cadastrado", "cadastrados");
 });
 
-function openModal(props: Record<string, unknown>) {
+type ModalProps = { title: string; procedure_id?: string };
+
+function openModal(props: ModalProps) {
   $q.dialog({
     component: ModalProcedureEdit,
     componentProps: props
@@ -197,14 +196,14 @@ function createProcedure() {
   openModal({ title: "Novo procedimento" });
 }
 
-function editProcedure(row: RegistryRow) {
-  openModal({ title: "Editar procedimento", procedure_id: String(row.id) });
+function editProcedure(row: IProcedure) {
+  openModal({ title: "Editar procedimento", procedure_id: row.id });
 }
 
-async function deleteProcedure(row: RegistryRow) {
+async function deleteProcedure(row: IProcedure) {
   const removed = await removeRegistry({
-    question: `Excluir o procedimento "${String(row.name ?? "")}"?`,
-    destroy: () => services.procedures.destroy(String(row.id)),
+    question: `Excluir o procedimento "${row.name}"?`,
+    destroy: () => services.procedures.destroy(row.id),
     success: "Procedimento excluído com sucesso!",
     failure: "Erro ao excluir procedimento",
     cacheKey: "registrations:procedures"

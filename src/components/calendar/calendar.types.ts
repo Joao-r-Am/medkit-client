@@ -6,7 +6,7 @@ export type CalendarAppointment = {
   startTime?: string | Date;
   endTime?: string | Date;
   status?: string;
-  patient?: { name?: string; phone?: string } | null;
+  patient?: { name?: string; phone?: string | null } | null;
   professional?: { id?: string; name?: string } | null;
   exam?: { name?: string } | null;
   procedure?: { name?: string } | null;

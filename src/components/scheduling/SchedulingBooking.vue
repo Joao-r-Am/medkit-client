@@ -315,6 +315,7 @@ import publicScheduling from "@/services/public-scheduling";
 
 import { formatDate, formatTime, toDateKey } from "@/utils/date";
 import toasty from "@/utils/toast";
+import { errorCodeOf, errorMessageOf, errorStatusOf } from "@/utils/api-error";
 import type {
   SchedulingContext,
   SchedulingDay,
@@ -613,9 +614,8 @@ async function book() {
     lastAppointmentId.value = result.appointment.id;
     step.value = "done";
   } catch (err) {
-    const status = (err as { response?: { status?: number } }).response?.status;
-    const code = (err as { response?: { data?: { code?: string } } }).response
-      ?.data?.code;
+    const status = errorStatusOf(err);
+    const code = errorCodeOf(err);
 
     if (code === "SLOT_TAKEN" || status === 409) {
       bookError.value = "Esse horário acabou de ser ocupado. Escolha outro.";
@@ -624,8 +624,7 @@ async function book() {
       void loadSlots();
     } else {
       bookError.value =
-        (err as { response?: { data?: { message?: string } } }).response?.data
-          ?.message ??
+        errorMessageOf(err) ||
         "Não foi possível concluir o agendamento. Tente novamente.";
     }
   } finally {

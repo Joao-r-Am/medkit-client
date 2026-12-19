@@ -87,6 +87,7 @@ import SoonFeature from "@/components/ui/SoonFeature.vue";
 import { useSheetDialog } from "@/composables/useSheetDialog";
 import { validateEmptyAndLength3 } from "@/utils/validators";
 import services from "@/services";
+import type { ProcedurePayload } from "@/interfaces/models";
 import toasty from "@/utils/toast";
 
 defineOptions({ name: "ModalProcedureEdit" });
@@ -142,7 +143,7 @@ onMounted(async () => {
     state.name.value = data.name;
     state.description.value = data.description ?? "";
 
-    const rawDuration = data.duration_minutes ?? data.durationMinutes;
+    const rawDuration = data.duration_minutes;
     state.duration_minutes.value = rawDuration ? String(rawDuration) : "";
   } catch (err) {
     toasty.errorToasty(
@@ -169,7 +170,7 @@ async function handleSubmit() {
 
     state.is_loading = true;
 
-    const payload: Record<string, unknown> = {
+    const payload: ProcedurePayload = {
       name: state.name.value,
       description: state.description.value || undefined
     };

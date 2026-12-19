@@ -38,13 +38,13 @@ vi.mock("@/stores/clinic", () => ({
 vi.mock("@/services", () => ({
   default: {
     schedulingInvites: { create: mocks.create, revoke: mocks.revoke },
-    procedures: { getAll: mocks.procedures },
-    exams: { getAll: mocks.exams }
+    exams: { getList: mocks.exams }
   }
 }));
 
 vi.mock("@/services/queries", () => ({
-  loadProfessionalOptions: mocks.professionals
+  loadProfessionalOptions: mocks.professionals,
+  loadProcedures: mocks.procedures
 }));
 
 vi.mock("@/utils/toast", () => ({
@@ -95,8 +95,14 @@ describe("ModalInviteCreate", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.professionals.mockResolvedValue([{ id: "p1", name: "Dra. Ana" }]);
-    mocks.procedures.mockResolvedValue([{ id: "pr1", name: "Limpeza" }]);
-    mocks.exams.mockResolvedValue([{ id: "ex1", name: "Hemograma" }]);
+    mocks.procedures.mockResolvedValue({
+      items: [{ id: "pr1", name: "Limpeza" }],
+      truncated: false
+    });
+    mocks.exams.mockResolvedValue({
+      data: [{ id: "ex1", name: "Hemograma" }],
+      meta: { total: 1, lastPage: 1 }
+    });
     mocks.create.mockResolvedValue(INVITE);
     mocks.revoke.mockResolvedValue({ revoked: true });
     mocks.copy.mockResolvedValue(undefined);

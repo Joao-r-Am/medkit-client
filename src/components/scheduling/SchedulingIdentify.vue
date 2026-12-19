@@ -131,6 +131,7 @@ import AvatarInitials from "@/components/ui/AvatarInitials.vue";
 import FormField from "@/components/ui/FormField.vue";
 import publicScheduling from "@/services/public-scheduling";
 import toasty from "@/utils/toast";
+import { errorMessageOf } from "@/utils/api-error";
 import { formatDocument, validateDocument } from "@/utils/validators";
 import type { SchedulingIdentifyResult } from "@/interfaces/public-scheduling";
 
@@ -224,8 +225,7 @@ async function onRegister() {
     });
     emit("identified", result.patient_id);
   } catch (err) {
-    const message = (err as { response?: { data?: { message?: string } } })
-      .response?.data?.message;
+    const message = errorMessageOf(err) || undefined;
     toasty.errorToasty(
       {
         title: "Não foi possível criar o pré-cadastro",

@@ -143,7 +143,7 @@
   </div>
 </template>
 
-<script setup lang="ts">
+<script setup lang="ts" generic="Row extends object">
 import { computed, onMounted, onUnmounted, ref, useSlots, watch } from "vue";
 import type { QTableColumn } from "quasar";
 import AppSkeletonTable from "@/components/feedback/AppSkeletonTable.vue";
@@ -158,25 +158,23 @@ type TablePagination = {
 };
 
 /** Coluna como o q-table entrega nos slots de item (com o valor calculado). */
-type ItemColumn = QTableColumn & { value: unknown };
+type ItemColumn = QTableColumn<Row> & { value: unknown };
 
 type ItemScope = {
-  row: Record<string, unknown>;
+  row: Row;
   rowIndex: number;
   key: unknown;
   cols: ItemColumn[];
 };
 
 /**
- * Escopo dos slots `cell-<coluna>`. A linha é `any` de propósito: cada página
- * tipa os próprios dados, e o q-table também entrega `row: any` nos slots.
+ * Escopo dos slots `cell-<coluna>`: a linha vem com o tipo das `rows` que a
+ * página passou. `value` é o que a coluna calcula (`field`), sem tipo fixo.
  */
 type CellScope = {
-  // oxlint-disable-next-line no-explicit-any
-  row: any;
-  col: QTableColumn;
-  // oxlint-disable-next-line no-explicit-any
-  value: any;
+  row: Row;
+  col: QTableColumn<Row>;
+  value: unknown;
   rowIndex: number;
   key: unknown;
 };
@@ -187,8 +185,8 @@ defineSlots<
   {
     [name: `cell-${string}`]: (scope: CellScope) => unknown;
   } & {
-    // oxlint-disable-next-line no-explicit-any
-    [name: string]: ((scope: any) => unknown) | undefined;
+    /** Demais slots passam direto ao q-table, com o escopo dele. */
+    [name: string]: ((scope: Record<string, unknown>) => unknown) | undefined;
   }
 >();
 
@@ -196,8 +194,8 @@ const ROWS_PER_PAGE = [10, 25, 50];
 
 const props = withDefaults(
   defineProps<{
-    rows: Record<string, unknown>[];
-    columns: QTableColumn[];
+    rows: Row[];
+    columns: QTableColumn<Row>[];
     /** Mostra o skeleton no lugar da tabela enquanto o dado carrega. */
     loading?: boolean;
     noDataLabel?: string;

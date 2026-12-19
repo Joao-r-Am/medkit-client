@@ -8,15 +8,33 @@ const mocks = vi.hoisted(() => ({
   selectsGetAll: vi.fn()
 }));
 
-vi.mock("@/services/index", () => ({
-  default: {
-    patients: { getList: mocks.patientsGetList },
-    professionals: { getList: mocks.professionalsGetList },
-    procedures: { getList: mocks.proceduresGetList },
-    exams: { getList: mocks.examsGetList },
-    selects: { getAll: mocks.selectsGetAll }
-  }
-}));
+vi.mock("@/services/index", async () => {
+  const { convertPage, convertList } =
+    await import("@/__tests__/helpers/service-shape");
+  const shape =
+    await vi.importActual<typeof import("@/utils/api-shape")>(
+      "@/utils/api-shape"
+    );
+  return {
+    default: {
+      patients: {
+        getList: convertPage(mocks.patientsGetList, shape.toPatient)
+      },
+      professionals: {
+        getList: convertPage(mocks.professionalsGetList, shape.toProfessional)
+      },
+      procedures: {
+        getList: convertPage(mocks.proceduresGetList, shape.toProcedure)
+      },
+      exams: { getList: convertPage(mocks.examsGetList, shape.toExam) },
+      selects: {
+        getAll: convertList(mocks.selectsGetAll, record =>
+          shape.withSnakeKeys(record)
+        )
+      }
+    }
+  };
+});
 
 import {
   clearCache,

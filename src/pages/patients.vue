@@ -115,7 +115,8 @@ import {
   useRegistryList
 } from "@/composables/useRegistryList";
 import services from "@/services";
-import { invalidate, loadPatients, type RegistryRow } from "@/services/queries";
+import type { IPatient } from "@/interfaces/models";
+import { invalidate, loadPatients } from "@/services/queries";
 import { useClinicStore } from "@/stores/clinic";
 import { formatDateOnly, getWeekRange } from "@/utils/date";
 import { formatPhone } from "@/utils/format";
@@ -136,7 +137,7 @@ const NOWRAP = {
   headerClasses: "app-table__nowrap"
 };
 
-const columns: QTableColumn[] = [
+const columns: QTableColumn<IPatient>[] = [
   { name: "name", label: "Paciente", field: "name", align: "left" },
   {
     name: "phone",
@@ -159,7 +160,7 @@ const columns: QTableColumn[] = [
     align: "left",
     ...NOWRAP
   },
-  { name: "actions", label: "Ações", field: "actions", align: "right" }
+  { name: "actions", label: "Ações", field: "id", align: "right" }
 ];
 
 const $q = useQuasar();
@@ -175,7 +176,7 @@ const sort = ref<SortKey>("recent");
 const newThisWeek = computed(() => {
   const { from } = getWeekRange();
   return items.value.filter(item => {
-    const created = item.created_at ? new Date(String(item.created_at)) : null;
+    const created = item.created_at ? new Date(item.created_at) : null;
     return created !== null && created.getTime() >= from.getTime();
   }).length;
 });
@@ -197,15 +198,15 @@ const visible = computed(() => {
     ])
   );
   if (sort.value === "name") {
-    return [...filtered].sort((a, b) =>
-      String(a.name ?? "").localeCompare(String(b.name ?? ""), "pt-BR")
-    );
+    return [...filtered].sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
   }
   // A API já devolve do mais recente para o mais antigo.
   return filtered;
 });
 
-function openModal(props: Record<string, unknown>) {
+type ModalProps = { title: string; patient_id?: string };
+
+function openModal(props: ModalProps) {
   $q.dialog({ component: ModalUserEdit, componentProps: props }).onOk(() => {
     invalidate("patients");
     void fetch();
@@ -216,14 +217,14 @@ function createPatient() {
   openModal({ title: "Novo paciente" });
 }
 
-function editPatient(row: RegistryRow) {
-  openModal({ title: "Editar paciente", patient_id: String(row.id) });
+function editPatient(row: IPatient) {
+  openModal({ title: "Editar paciente", patient_id: row.id });
 }
 
-async function deletePatient(row: RegistryRow) {
+async function deletePatient(row: IPatient) {
   const removed = await removeRegistry({
-    question: `Excluir o paciente "${String(row.name ?? "")}"?`,
-    destroy: () => services.patients.destroy(String(row.id)),
+    question: `Excluir o paciente "${row.name}"?`,
+    destroy: () => services.patients.destroy(row.id),
     success: "Paciente excluído com sucesso!",
     failure: "Erro ao excluir paciente",
     cacheKey: "patients"

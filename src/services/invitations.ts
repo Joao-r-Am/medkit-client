@@ -1,4 +1,5 @@
 import httpClient from "./http";
+import type { DataEnvelope } from "../interfaces/api";
 import type {
   ICreateInvitation,
   IInvitationAcceptance,
@@ -13,9 +14,12 @@ export default {
     clinicId: string,
     status?: StoredInvitationStatus
   ): Promise<ITeamInvitation[]> {
-    const response = await httpClient.get(`/clinics/${clinicId}/invitations`, {
-      params: status ? { status } : undefined
-    });
+    const response = await httpClient.get<DataEnvelope<ITeamInvitation[]>>(
+      `/clinics/${clinicId}/invitations`,
+      {
+        params: status ? { status } : undefined
+      }
+    );
     const { data } = response.data;
     return data;
   },
@@ -25,7 +29,7 @@ export default {
     clinicId: string,
     payload: ICreateInvitation
   ): Promise<ITeamInvitation> {
-    const response = await httpClient.post(
+    const response = await httpClient.post<ITeamInvitation>(
       `/clinics/${clinicId}/invitations`,
       payload
     );
@@ -37,7 +41,7 @@ export default {
     clinicId: string,
     invitationId: string
   ): Promise<ITeamInvitation> {
-    const response = await httpClient.post(
+    const response = await httpClient.post<ITeamInvitation>(
       `/clinics/${clinicId}/invitations/${invitationId}/resend`
     );
     return response.data;
@@ -48,7 +52,7 @@ export default {
     clinicId: string,
     invitationId: string
   ): Promise<ITeamInvitation> {
-    const response = await httpClient.delete(
+    const response = await httpClient.delete<ITeamInvitation>(
       `/clinics/${clinicId}/invitations/${invitationId}`
     );
     return response.data;
@@ -56,13 +60,17 @@ export default {
 
   /** Prévia pública do convite pelo token do link. */
   async preview(token: string): Promise<IPublicInvitation> {
-    const response = await httpClient.get(`/invitations/${token}`);
+    const response = await httpClient.get<IPublicInvitation>(
+      `/invitations/${token}`
+    );
     return response.data;
   },
 
   /** Aceite do convite pelo usuário autenticado (sem clínica ativa). */
   async accept(token: string): Promise<IInvitationAcceptance> {
-    const response = await httpClient.post(`/invitations/${token}/accept`);
+    const response = await httpClient.post<IInvitationAcceptance>(
+      `/invitations/${token}/accept`
+    );
     return response.data;
   }
 };

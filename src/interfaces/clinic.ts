@@ -30,6 +30,11 @@ export interface IClinic {
   sub_expires_at?: string | null;
 }
 
+/** Detalhe da clínica (GET /clinics/:id) com o vínculo de quem consulta. */
+export interface IClinicDetail extends IClinic {
+  membership: { id: string; status: MembershipStatus };
+}
+
 export interface IRoleSummary {
   id: string;
   name: string;
@@ -71,6 +76,13 @@ export interface IClinicSelection {
   clinic_id: string;
   clinic: IClinic | null;
   permissions: string[];
+  roles: IRoleSummary[];
+}
+
+/** Vínculo criado ao criar a clínica, vincular-se por CNPJ ou aceitar convite. */
+export interface IClinicMembershipGrant {
+  clinic: IClinic;
+  membership: { id: string; status: string };
   roles: IRoleSummary[];
 }
 

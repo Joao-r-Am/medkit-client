@@ -104,14 +104,14 @@ import RowActions from "@/components/ui/RowActions.vue";
 import SoonFeature from "@/components/ui/SoonFeature.vue";
 import { countLabel, removeRegistry } from "@/composables/useRegistryList";
 import services from "@/services";
+import type { IExam } from "@/interfaces/models";
 import { subscribe } from "@/services/clinic-lifecycle";
 import {
   EXAM_SEARCH_LIMIT,
   defaultExamsQuery,
   invalidate,
   isStaleError,
-  loadExamsPage,
-  type RegistryRow
+  loadExamsPage
 } from "@/services/queries";
 import { useUserStore } from "@/stores/user";
 import { isPlatformRoot } from "@/utils/roles";
@@ -123,7 +123,7 @@ const NOWRAP = {
   headerClasses: "app-table__nowrap"
 };
 
-const columns: QTableColumn[] = [
+const columns: QTableColumn<IExam>[] = [
   { name: "code", label: "Código", field: "code", align: "left", ...NOWRAP },
   { name: "name", label: "Exame", field: "name", align: "left" },
   {
@@ -139,7 +139,7 @@ const columns: QTableColumn[] = [
     field: row => row.specialty || "—",
     align: "left"
   },
-  { name: "actions", label: "Ações", field: "actions", align: "right" }
+  { name: "actions", label: "Ações", field: "id", align: "right" }
 ];
 
 const $q = useQuasar();
@@ -149,7 +149,7 @@ const userStore = useUserStore();
 const canWrite = computed(() => isPlatformRoot(userStore.state.currentUser));
 
 const query = reactive(defaultExamsQuery());
-const rows = ref<RegistryRow[]>([]);
+const rows = ref<IExam[]>([]);
 /** null na busca: o `/selects` não devolve total, a tabela pagina localmente. */
 const total = ref<number | null>(null);
 const loading = ref(true);
@@ -207,7 +207,9 @@ function refresh() {
   void fetchExams();
 }
 
-function openModal(props: Record<string, unknown>) {
+type ModalProps = { title: string; exam_id?: string; readonly?: boolean };
+
+function openModal(props: ModalProps) {
   $q.dialog({ component: ModalExamEdit, componentProps: props }).onOk(refresh);
 }
 
@@ -215,22 +217,22 @@ function createExam() {
   openModal({ title: "Novo exame" });
 }
 
-function editExam(row: RegistryRow) {
-  openModal({ title: "Editar exame", exam_id: String(row.id) });
+function editExam(row: IExam) {
+  openModal({ title: "Editar exame", exam_id: row.id });
 }
 
-function viewExam(row: RegistryRow) {
+function viewExam(row: IExam) {
   openModal({
-    title: String(row.name ?? "Exame"),
-    exam_id: String(row.id),
+    title: row.name || "Exame",
+    exam_id: row.id,
     readonly: true
   });
 }
 
-async function deleteExam(row: RegistryRow) {
+async function deleteExam(row: IExam) {
   const removed = await removeRegistry({
-    question: `Excluir o exame "${String(row.name ?? "")}"?`,
-    destroy: () => services.exams.destroy(String(row.id)),
+    question: `Excluir o exame "${row.name}"?`,
+    destroy: () => services.exams.destroy(row.id),
     success: "Exame excluído com sucesso!",
     failure: "Erro ao excluir exame",
     cacheKey: "registrations:exams"

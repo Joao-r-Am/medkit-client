@@ -38,3 +38,40 @@ export const EspecialtyAreaList = [
   },
   { name: "Clínica", value: EspecialtyArea.CLINIC }
 ];
+
+/**
+ * Usuário autenticado, como o login/cadastro devolvem (`user.serialize()` da
+ * API, camelCase) depois do `withSnakeKeys`. Sem a senha.
+ */
+export interface IAuthUser {
+  id: string;
+  name: string;
+  lastname?: string | null;
+  username?: string | null;
+  cnpjf?: string | null;
+  email?: string | null;
+  phone?: string | null;
+  site_page?: string | null;
+  birthday?: string | null;
+  access_type?: AccessType | null;
+  especialty_area?: EspecialtyArea | string | null;
+  roles?: string[] | null;
+  logo?: string | null;
+  max_users?: number | null;
+  sub_expires_at?: string | null;
+  active?: boolean;
+  created_at?: string | null;
+  updated_at?: string | null;
+}
+
+/** Resposta do login e do cadastro: o usuário e o token da conta. */
+export interface IAuthSession extends IAuthUser {
+  token: string;
+}
+
+/** Resposta de POST /auth/find-by-cnjpf-username. */
+export interface IFindUserResult {
+  msg: string;
+  /** O identificador enviado (e-mail ou CPF/CNPJ). */
+  payload: string;
+}

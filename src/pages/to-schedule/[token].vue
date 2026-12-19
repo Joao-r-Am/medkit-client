@@ -58,6 +58,7 @@ import { useRoute, useRouter } from "vue-router";
 import SchedulingManage from "@/components/scheduling/SchedulingManage.vue";
 import SchedulingBooking from "@/components/scheduling/SchedulingBooking.vue";
 import AuthShell from "@/components/auth/AuthShell.vue";
+import { errorCodeOf, errorMessageOf, errorStatusOf } from "@/utils/api-error";
 import publicScheduling from "@/services/public-scheduling";
 import type {
   SchedulingContext,
@@ -108,11 +109,9 @@ function readApiMessage(err: unknown): string | null {
     return null;
   }
 
-  const data = (err as { response?: { data?: Record<string, unknown> } })
-    .response?.data;
-  const code = data?.code as string | undefined;
-  const status = (err as { response?: { status?: number } }).response?.status;
-  const message = data?.message as string | undefined;
+  const code = errorCodeOf(err);
+  const status = errorStatusOf(err);
+  const message = errorMessageOf(err) || undefined;
 
   if (code === "TOKEN_INVALID" || status === 404)
     return "Este link é inválido ou não foi encontrado.";

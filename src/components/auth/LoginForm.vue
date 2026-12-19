@@ -218,14 +218,16 @@ function notifyNegative(message: string, caption?: string) {
   });
 }
 
-function errorStatus(err: { status?: number; data?: { message?: string } }): {
-  msg: string;
-  status: number;
-} {
-  const { data, status } = err;
+/** Status e mensagem do erro rejeitado (o `catch` recebe `unknown`). */
+function errorStatus(err: unknown): { msg: string; status: number } {
+  const shape = (typeof err === "object" && err !== null ? err : {}) as {
+    status?: number;
+    data?: { message?: string };
+    message?: string;
+  };
   return {
-    msg: data?.message ?? (err as Error)?.message ?? "Erro desconhecido",
-    status: status ?? 500
+    msg: shape.data?.message ?? shape.message ?? "Erro desconhecido",
+    status: shape.status ?? 500
   };
 }
 
@@ -242,7 +244,7 @@ async function handleIdentify() {
     }
 
     notifyNegative("Erro ao fazer login", "Resposta inesperada do servidor");
-  } catch (err: any) {
+  } catch (err) {
     const { status, msg } = errorStatus(err);
 
     const messages: Record<number, string> = {
@@ -335,7 +337,7 @@ async function handleSubmit() {
       });
       return;
     }
-  } catch (err: any) {
+  } catch (err) {
     const { status, msg } = errorStatus(err);
 
     const messages: Record<number, string> = {

@@ -1,16 +1,16 @@
 import { defineStore } from "pinia";
 import { reactive } from "vue";
+import { withSnakeKeys } from "@/utils/api-shape";
+import type { IAuthUser } from "@/interfaces/users";
 
-export type CurrentUser = {
-  name?: string;
-  apiKey?: string;
-  [key: string]: unknown;
-};
+/** Usuário da sessão; vazio (`{}`) quando ninguém está logado. */
+export type CurrentUser = Partial<IAuthUser>;
 
 function readStoredUser(): CurrentUser {
   try {
     const raw = window.localStorage.getItem("user");
-    return raw ? (JSON.parse(raw) as CurrentUser) : {};
+    // Sessões antigas guardaram o usuário só em camelCase.
+    return raw ? withSnakeKeys<CurrentUser>(JSON.parse(raw)) : {};
   } catch {
     return {};
   }
@@ -33,11 +33,5 @@ export const useUserStore = defineStore("user", () => {
     window.localStorage.setItem("user", JSON.stringify(user));
   };
 
-  const setApiKey = (apiKey: string) => {
-    const currentUser = { ...state.currentUser, apiKey };
-    state.currentUser = currentUser;
-    window.localStorage.setItem("user", JSON.stringify(currentUser));
-  };
-
-  return { state, cleanCurrentUser, setCurrentUser, setApiKey };
+  return { state, cleanCurrentUser, setCurrentUser };
 });

@@ -1,49 +1,6 @@
-import httpClient from "./http";
-import { buildError } from "./utils";
+import { registryService } from "./registry";
+import { toExam } from "../utils/api-shape";
+import type { ExamPayload, IExam } from "../interfaces/models";
 
-export default {
-  /** Página da listagem com o `meta` do paginador (total, última página). */
-  getList: async ({
-    page = 1,
-    limit = 100
-  }: { page?: number; limit?: number } = {}) => {
-    const response = await httpClient.get("/exams", {
-      params: { page, limit }
-    });
-    return response.data as {
-      data: unknown[];
-      meta?: { total?: number; last_page?: number; lastPage?: number };
-    };
-  },
-
-  getAll: async ({
-    page = 1,
-    limit = 100
-  }: { page?: number; limit?: number } = {}) => {
-    const response = await httpClient.get("/exams", {
-      params: { page, limit }
-    });
-    const { data } = response.data;
-    return data;
-  },
-
-  getById: async (id: string) => {
-    const response = await httpClient.get(`/exams/${id}`);
-    return { data: response.data, error: buildError(response) };
-  },
-
-  create: async (payload: Record<string, unknown>) => {
-    const response = await httpClient.post("/exams", payload);
-    return { data: response, error: buildError(response) };
-  },
-
-  update: async (id: string, payload: Record<string, unknown>) => {
-    const response = await httpClient.put(`/exams/${id}`, payload);
-    return { data: response, error: buildError(response) };
-  },
-
-  destroy: async (id: string) => {
-    const response = await httpClient.delete(`/exams/${id}`);
-    return { data: response.data, error: buildError(response) };
-  }
-};
+/** Catálogo global (TUSS): criar, editar e excluir exigem usuário root. */
+export default registryService<IExam, ExamPayload>("/exams", toExam);

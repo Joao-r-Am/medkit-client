@@ -1,4 +1,5 @@
 import httpClient from "./http";
+import type { DataEnvelope } from "../interfaces/api";
 import type {
   SchedulingBooking,
   SchedulingContext,
@@ -22,14 +23,16 @@ export default {
   base: `${API_BASE}/public/scheduling`,
 
   async context(token: string): Promise<SchedulingContext> {
-    const response = await httpClient.get(`/public/scheduling/${token}`);
+    const response = await httpClient.get<SchedulingContext>(
+      `/public/scheduling/${token}`
+    );
     return response.data;
   },
 
   async professionals(token: string): Promise<SchedulingProfessional[]> {
-    const response = await httpClient.get(
-      `/public/scheduling/${token}/professionals`
-    );
+    const response = await httpClient.get<
+      DataEnvelope<SchedulingProfessional[]>
+    >(`/public/scheduling/${token}/professionals`);
 
     const { data } = response.data;
     return data;
@@ -39,7 +42,7 @@ export default {
     token: string,
     professionalId: string
   ): Promise<SchedulingServices> {
-    const response = await httpClient.get(
+    const response = await httpClient.get<SchedulingServices>(
       `/public/scheduling/${token}/procedures`,
       {
         params: { professional_id: professionalId }
@@ -58,7 +61,7 @@ export default {
       to: string;
     }
   ): Promise<SchedulingDay[]> {
-    const response = await httpClient.get(
+    const response = await httpClient.get<{ days: SchedulingDay[] }>(
       `/public/scheduling/${token}/availability`,
       {
         params
@@ -72,7 +75,7 @@ export default {
     token: string,
     cpf: string
   ): Promise<SchedulingIdentifyResult> {
-    const response = await httpClient.post(
+    const response = await httpClient.post<SchedulingIdentifyResult>(
       `/public/scheduling/${token}/identify`,
       {
         cpf
@@ -85,7 +88,7 @@ export default {
     token: string,
     payload: SchedulingNewPatientPayload
   ): Promise<SchedulingRegisterResult> {
-    const response = await httpClient.post(
+    const response = await httpClient.post<SchedulingRegisterResult>(
       `/public/scheduling/${token}/register`,
       payload
     );
@@ -97,7 +100,7 @@ export default {
     idempotencyKey: string,
     payload: SchedulingNewAppointmentPayload
   ): Promise<SchedulingBooking> {
-    const response = await httpClient.post(
+    const response = await httpClient.post<SchedulingBooking>(
       `/public/scheduling/${token}/appointments`,
       payload,
       {
@@ -111,7 +114,7 @@ export default {
     token: string,
     appointmentId: string
   ): Promise<{ cancelled: boolean }> {
-    const response = await httpClient.post(
+    const response = await httpClient.post<{ cancelled: boolean }>(
       `/public/scheduling/${token}/appointments/${appointmentId}/cancel`
     );
     return response.data;

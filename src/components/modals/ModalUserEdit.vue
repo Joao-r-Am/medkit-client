@@ -120,6 +120,7 @@ import {
   formatDocument
 } from "@/utils/validators";
 import services from "@/services";
+import type { PatientPayload } from "@/interfaces/models";
 import toasty from "@/utils/toast";
 
 defineOptions({ name: "ModalUserEdit" });
@@ -170,7 +171,7 @@ onMounted(async () => {
     state.email.value = data.email ?? "";
     state.observations.value = data.observations ?? "";
 
-    const rawDate = data.birth_date ?? data.birthDate;
+    const rawDate = data.birth_date;
     if (rawDate) {
       state.birth_date.value = new Date(rawDate);
     }
@@ -204,7 +205,7 @@ async function handleSubmit() {
 
     state.is_loading = true;
 
-    const payload: Record<string, unknown> = {
+    const payload: PatientPayload = {
       name: state.name.value,
       document: state.document.value.replace(/\D/g, ""),
       phone: state.phone.value || undefined,

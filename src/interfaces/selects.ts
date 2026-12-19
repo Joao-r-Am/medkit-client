@@ -1,3 +1,5 @@
+import type { IExam, IPatient, IProcedure, IProfessional } from "./models";
+
 export type SelectResource =
   | "professionals"
   | "patients"
@@ -16,4 +18,14 @@ export type SelectOptionsParams = {
 
 export type SelectOrder = "recent" | "name";
 
-export type SelectOption = Record<string, unknown>;
+/** Registro devolvido pelo `/selects` para cada recurso. */
+export type SelectRecordMap = {
+  patients: IPatient;
+  professionals: IProfessional;
+  exams: IExam;
+  procedures: IProcedure;
+};
+
+/** Opção de um select remoto: o registro do recurso pedido. */
+export type SelectOption<R extends SelectResource = SelectResource> =
+  SelectRecordMap[R];

@@ -1,33 +1,24 @@
 import httpClient from "./http";
-
-type ListParams = {
-  page?: number;
-  limit?: number;
-  preload?: string;
-};
+import { toScheduleSlot } from "../utils/api-shape";
+import type { PageParams, Paginated } from "../interfaces/api";
+import type { IScheduleSlot } from "../interfaces/models";
 
 export default {
-  getAll: async ({
+  /** Página de horários, por padrão com os agendamentos de cada um. */
+  async getPage({
     page = 1,
     limit = 100,
     preload = "appointments"
-  }: ListParams = {}) => {
-    const response = await httpClient.get("/schedule-slots", {
-      params: { page, limit, preload }
-    });
-    const { data } = response.data;
-    return data;
-  },
-
-  /** Página com `meta` do paginador (para percorrer todas as páginas). */
-  getPage: async ({
-    page = 1,
-    limit = 100,
-    preload = "appointments"
-  }: ListParams = {}) => {
-    const response = await httpClient.get("/schedule-slots", {
-      params: { page, limit, preload }
-    });
-    return response.data;
+  }: PageParams & { preload?: string } = {}): Promise<
+    Paginated<IScheduleSlot>
+  > {
+    const response = await httpClient.get<Paginated<unknown>>(
+      "/schedule-slots",
+      { params: { page, limit, preload } }
+    );
+    return {
+      data: (response.data.data ?? []).map(toScheduleSlot),
+      meta: response.data.meta
+    };
   }
 };

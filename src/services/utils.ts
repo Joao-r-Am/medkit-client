@@ -5,11 +5,14 @@ export type ServiceError = {
   statusText: string;
 } | null;
 
+/** Padrão herdado do medkit-cli: alguns services devolvem `{ data, error }`. */
+export type ServiceResult<T> = { data: T; error: ServiceError };
+
 /**
  * Extrai o erro a partir de uma resposta resolvida (padrão do projeto original:
  * services retornam { data, error } em vez de lançar exceções).
  */
-export function buildError(response: AxiosResponse): ServiceError {
+export function buildError(response: AxiosResponse<unknown>): ServiceError {
   const request = response?.request as
     | { status?: number; statusText?: string }
     | undefined;

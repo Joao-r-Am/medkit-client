@@ -1,4 +1,4 @@
-import type { IClinic, IRoleSummary } from "./clinic";
+import type { IClinicMembershipGrant, IRoleSummary } from "./clinic";
 
 /** Status persistido do convite (o "expirado" é derivado de `expires_at`). */
 export type StoredInvitationStatus = "pending" | "accepted" | "revoked";
@@ -31,8 +31,4 @@ export interface IPublicInvitation {
 }
 
 /** Retorno do aceite (POST /invitations/:token/accept). */
-export interface IInvitationAcceptance {
-  clinic: IClinic;
-  membership: { id: string; status: string };
-  roles: IRoleSummary[];
-}
+export type IInvitationAcceptance = IClinicMembershipGrant;

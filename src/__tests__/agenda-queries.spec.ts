@@ -3,16 +3,36 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   appointmentsGetList: vi.fn(),
   slotsGetPage: vi.fn(),
-  professionalsGetAll: vi.fn()
+  professionalsGetList: vi.fn()
 }));
 
-vi.mock("@/services/index", () => ({
-  default: {
-    appointments: { getList: mocks.appointmentsGetList },
-    scheduleSlots: { getPage: mocks.slotsGetPage },
-    professionals: { getAll: mocks.professionalsGetAll }
-  }
-}));
+/*
+ * Os mocks devolvem o corpo cru da API (camelCase); o wrapper aplica a mesma
+ * conversão que os services fazem, como no app.
+ */
+vi.mock("@/services/index", async () => {
+  const { convertPage } = await import("@/__tests__/helpers/service-shape");
+  const shape =
+    await vi.importActual<typeof import("@/utils/api-shape")>(
+      "@/utils/api-shape"
+    );
+  return {
+    default: {
+      appointments: {
+        getList: convertPage(
+          mocks.appointmentsGetList,
+          shape.normalizeAppointment
+        )
+      },
+      scheduleSlots: {
+        getPage: convertPage(mocks.slotsGetPage, shape.toScheduleSlot)
+      },
+      professionals: {
+        getList: convertPage(mocks.professionalsGetList, shape.toProfessional)
+      }
+    }
+  };
+});
 
 import {
   clearCache,
@@ -128,20 +148,23 @@ describe("apoio da agenda", () => {
     expect(slots.map(slot => slot.id)).toEqual(["s1", "s2"]);
   });
 
-  it("profissionais: pede páginas até vir uma incompleta", async () => {
-    mocks.professionalsGetAll.mockImplementation(
+  it("profissionais: percorre todas as páginas", async () => {
+    mocks.professionalsGetList.mockImplementation(
       ({ page: number }: { page: number }) =>
-        Promise.resolve(
-          Array.from({ length: number === 1 ? 100 : 5 }, (_, index) => ({
-            id: `p${number}-${index}`
-          }))
-        )
+        Promise.resolve({
+          data: Array.from({ length: number === 1 ? 100 : 5 }, (_, index) => ({
+            id: `p${number}-${index}`,
+            name: `Profissional ${number}-${index}`
+          })),
+          meta: { lastPage: 2 }
+        })
     );
 
     const professionals = await loadProfessionalOptions();
 
     expect(professionals).toHaveLength(105);
-    expect(mocks.professionalsGetAll).toHaveBeenCalledTimes(2);
+    expect(professionals[0]).toEqual({ id: "p1-0", name: "Profissional 1-0" });
+    expect(mocks.professionalsGetList).toHaveBeenCalledTimes(2);
   });
 
   it("intervalo do filtro de datas vai do início do primeiro dia ao fim do último", () => {

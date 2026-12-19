@@ -1,8 +1,15 @@
 import httpClient from "./http";
-import type { SelectOption, SelectOptionsParams } from "../interfaces/selects";
+import { withSnakeKeys } from "../utils/api-shape";
+import type { DataEnvelope } from "../interfaces/api";
+import type {
+  SelectOption,
+  SelectOptionsParams,
+  SelectResource
+} from "../interfaces/selects";
 
 export default {
-  getAll: async ({
+  /** Opções de select (`/selects`): única rota da API com busca por `q`. */
+  async getAll<R extends SelectResource>({
     resource,
     q,
     professionalId,
@@ -10,8 +17,8 @@ export default {
     order,
     page = 1,
     limit = 20
-  }: SelectOptionsParams): Promise<SelectOption[]> => {
-    const response = await httpClient.get("/selects", {
+  }: SelectOptionsParams & { resource: R }): Promise<SelectOption<R>[]> {
+    const response = await httpClient.get<DataEnvelope<unknown[]>>("/selects", {
       params: {
         resource,
         q: q || undefined,
@@ -22,6 +29,8 @@ export default {
         limit
       }
     });
-    return response.data.data;
+    return (response.data.data ?? []).map(item =>
+      withSnakeKeys<SelectOption<R>>(item)
+    );
   }
 };

@@ -1,11 +1,6 @@
-import { onMounted, onUnmounted, ref } from "vue";
+import { onMounted, onUnmounted, ref, type Ref } from "vue";
 import { subscribe } from "@/services/clinic-lifecycle";
-import {
-  invalidate,
-  isStaleError,
-  type AllPages,
-  type RegistryRow
-} from "@/services/queries";
+import { invalidate, isStaleError, type AllPages } from "@/services/queries";
 import { confirmDelete } from "@/utils/confirm";
 import toasty from "@/utils/toast";
 
@@ -14,12 +9,13 @@ import toasty from "@/utils/toast";
  * procedimentos): busca no mount, recarrega na troca de clínica e ignora
  * respostas atrasadas de uma carga anterior.
  */
-export function useRegistryList(
-  load: () => Promise<AllPages<RegistryRow>>,
+export function useRegistryList<T>(
+  load: () => Promise<AllPages<T>>,
   /** Dado de apoio da página, recarregado junto (mount e troca de clínica). */
   loadExtra?: () => Promise<void>
 ) {
-  const items = ref<RegistryRow[]>([]);
+  // `ref<T[]>` desembrulharia T; a lista guarda os registros como vieram.
+  const items = ref([]) as Ref<T[]>;
   const truncated = ref(false);
   const loading = ref(true);
   const hasError = ref(false);

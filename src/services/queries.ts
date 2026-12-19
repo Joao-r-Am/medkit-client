@@ -2,10 +2,13 @@ import services from "./index";
 import { getWeekRange, toDateKey } from "@/utils/date";
 import type {
   IAppointment,
+  IExam,
   IPatient,
+  IProcedure,
+  IProfessional,
   IScheduleSlot
 } from "@/interfaces/models";
-import type { SchedulingInviteListItem } from "@/interfaces/scheduling-invite";
+import type { Paginated } from "@/interfaces/api";
 import type {
   CalendarAppointment,
   CalendarProfessional,
@@ -13,11 +16,7 @@ import type {
 } from "@/components/calendar/calendar.types";
 import { MembershipStatus } from "@/interfaces/clinic";
 import type { DateRange } from "@/utils/dashboard";
-import {
-  isAgendaBlock,
-  normalizeAppointment,
-  withSnakeKeys
-} from "@/utils/api-shape";
+import { isAgendaBlock } from "@/utils/api-shape";
 
 /*
  * Queries com cache curto.
@@ -157,6 +156,25 @@ export function clearCache(): void {
 
 const APPOINTMENT_PRELOAD = "patient,professional,exam,procedure";
 
+/** Agendamento no formato camelCase usado pelo calendário e pela semana. */
+function toCalendarAppointment(appointment: IAppointment): CalendarAppointment {
+  return {
+    ...appointment,
+    startTime: appointment.start_time,
+    endTime: appointment.end_time
+  };
+}
+
+/** Horário no formato camelCase usado pelo calendário. */
+function toCalendarSlot(slot: IScheduleSlot): CalendarSlot {
+  return {
+    ...slot,
+    professionalId: slot.professional_id,
+    startTime: slot.start_time,
+    endTime: slot.end_time
+  };
+}
+
 export type AgendaQuery = {
   professionalIds: string[];
   /** Início do período (inclusive). */
@@ -202,42 +220,43 @@ export function loadAgenda(query: AgendaQuery) {
   const key = `appointments:agenda:${ids}:${query.from.getTime()}:${query.to.getTime()}`;
 
   return cached(key, () =>
-    fetchAllPages<CalendarAppointment>(
-      page =>
-        services.appointments.getList({
-          page,
-          limit: PAGE_LIMIT,
-          preload: APPOINTMENT_PRELOAD,
-          dateFrom: query.from.toISOString(),
-          dateTo: query.to.toISOString(),
-          ...(query.professionalIds.length > 0
-            ? { professionalIds: query.professionalIds }
-            : {})
-        }) as Promise<PagedResponse<CalendarAppointment>>
+    fetchAllPages(page =>
+      services.appointments.getList({
+        page,
+        limit: PAGE_LIMIT,
+        preload: APPOINTMENT_PRELOAD,
+        dateFrom: query.from.toISOString(),
+        dateTo: query.to.toISOString(),
+        ...(query.professionalIds.length > 0
+          ? { professionalIds: query.professionalIds }
+          : {})
+      })
     ).then(result => ({
       truncated: result.truncated,
       // bloqueio de agenda gravado como agendamento não é atendimento
-      items: result.items.filter(
-        item => !isAgendaBlock(normalizeAppointment(item))
-      )
+      items: result.items
+        .filter(item => !isAgendaBlock(item))
+        .map(toCalendarAppointment)
     }))
   );
 }
 
 /** Horários cadastrados (todas as páginas), com os agendamentos de cada um. */
 export function loadScheduleSlots(): Promise<CalendarSlot[]> {
-  return loadAllScheduleSlots().then(
-    result => result.items as unknown as CalendarSlot[]
+  return loadAllScheduleSlots().then(result =>
+    result.items.map(toCalendarSlot)
   );
 }
 
 export function loadProfessionalOptions() {
   return cached("professionals:options", () =>
-    fetchUntilShort<CalendarProfessional>(
-      page =>
-        services.professionals.getAll({ page, limit: PAGE_LIMIT }) as Promise<
-          CalendarProfessional[]
-        >
+    fetchAllPages(page =>
+      services.professionals.getList({ page, limit: PAGE_LIMIT })
+    ).then(result =>
+      result.items.map((professional): CalendarProfessional => ({
+        id: professional.id,
+        name: professional.name
+      }))
     )
   );
 }
@@ -258,7 +277,7 @@ export function loadDayAppointments(day: Date = new Date()) {
   const { from, to } = dayBounds(day);
 
   return cached(`appointments:day:${toDateKey(day)}`, async () => {
-    const { items } = await fetchAllPages<unknown>(page =>
+    const { items } = await fetchAllPages(page =>
       services.appointments.getList({
         page,
         limit: PAGE_LIMIT,
@@ -267,9 +286,8 @@ export function loadDayAppointments(day: Date = new Date()) {
         dateTo: to.toISOString()
       })
     );
-    const appointments = items.map(normalizeAppointment);
 
-    return [...appointments].sort(
+    return [...items].sort(
       (a, b) =>
         new Date(a.start_time).getTime() - new Date(b.start_time).getTime()
     );
@@ -282,8 +300,8 @@ export function loadDayAppointments(day: Date = new Date()) {
  */
 export function loadRecentPatients(limit = 5) {
   return cached(`patients:recent:${limit}`, async () => {
-    const { data, total } = await services.patients.getPage({ page: 1, limit });
-    return { items: data as IPatient[], total };
+    const { data, meta } = await services.patients.getList({ page: 1, limit });
+    return { items: data, total: meta.total };
   });
 }
 
@@ -320,18 +338,13 @@ export function loadTeamSummary(clinicId: string) {
 const PAGE_LIMIT = 100;
 const MAX_PAGES = 30;
 
-type PagedResponse<T> = {
-  data?: T[];
-  meta?: { total?: number; last_page?: number; lastPage?: number };
-};
-
 export type AllPages<T> = { items: T[]; truncated: boolean };
 
 async function fetchAllPages<T>(
-  fetchPage: (page: number) => Promise<PagedResponse<T>>
+  fetchPage: (page: number) => Promise<Paginated<T>>
 ): Promise<AllPages<T>> {
   const first = await fetchPage(1);
-  const lastPage = Number(first.meta?.last_page ?? first.meta?.lastPage ?? 1);
+  const lastPage = Number(first.meta?.lastPage ?? 1);
   const pages = Math.min(lastPage, MAX_PAGES);
   const rest = await Promise.all(
     Array.from({ length: Math.max(pages - 1, 0) }, (_, index) =>
@@ -339,25 +352,9 @@ async function fetchAllPages<T>(
     )
   );
   return {
-    items: [first, ...rest].flatMap(page => page.data ?? []),
+    items: [first, ...rest].flatMap(page => page.data),
     truncated: lastPage > MAX_PAGES
   };
-}
-
-/**
- * Para listas cujo serviço devolve só o array (sem `meta`): pede página a
- * página até vir uma incompleta.
- */
-async function fetchUntilShort<T>(
-  fetchPage: (page: number) => Promise<T[] | null | undefined>
-): Promise<T[]> {
-  const items: T[] = [];
-  for (let page = 1; page <= MAX_PAGES; page += 1) {
-    const batch = (await fetchPage(page)) ?? [];
-    items.push(...batch);
-    if (batch.length < PAGE_LIMIT) break;
-  }
-  return items;
 }
 
 const rangeKey = (range: DateRange) =>
@@ -369,7 +366,7 @@ const rangeKey = (range: DateRange) =>
  */
 export function loadAppointmentsRange(range: DateRange) {
   return cached(`appointments:range:${rangeKey(range)}`, async () => {
-    const result = await fetchAllPages<unknown>(page =>
+    const result = await fetchAllPages(page =>
       services.appointments.getList({
         page,
         limit: PAGE_LIMIT,
@@ -380,9 +377,7 @@ export function loadAppointmentsRange(range: DateRange) {
     );
     return {
       truncated: result.truncated,
-      items: result.items
-        .map(normalizeAppointment)
-        .filter(appointment => !isAgendaBlock(appointment))
+      items: result.items.filter(appointment => !isAgendaBlock(appointment))
     };
   });
 }
@@ -390,25 +385,22 @@ export function loadAppointmentsRange(range: DateRange) {
 /** Só o total de agendamentos do período (uma request, lê `meta.total`). */
 export function countAppointments(range: DateRange) {
   return cached(`appointments:count:${rangeKey(range)}`, async () => {
-    const response = (await services.appointments.getList({
+    const response = await services.appointments.getList({
       page: 1,
       limit: 1,
       dateFrom: range.from.toISOString(),
       dateTo: range.to.toISOString()
-    })) as PagedResponse<IAppointment>;
-    return Number(response.meta?.total ?? response.data?.length ?? 0);
+    });
+    return Number(response.meta?.total ?? response.data.length);
   });
 }
 
 /** Todos os horários livres cadastrados, com os agendamentos de cada um. */
 export function loadAllScheduleSlots() {
   return cached("scheduleSlots:all", () =>
-    fetchAllPages<unknown>(page =>
+    fetchAllPages(page =>
       services.scheduleSlots.getPage({ page, limit: PAGE_LIMIT })
-    ).then(result => ({
-      truncated: result.truncated,
-      items: result.items.map(slot => withSnakeKeys<IScheduleSlot>(slot))
-    }))
+    )
   );
 }
 
@@ -421,12 +413,12 @@ export function loadPatientsSince(from: Date) {
     const created: IPatient[] = [];
     let total = 0;
     for (let page = 1; page <= MAX_PAGES; page += 1) {
-      const result = await services.patients.getPage({
+      const result = await services.patients.getList({
         page,
         limit: PAGE_LIMIT
       });
-      const items = result.data.map(item => withSnakeKeys<IPatient>(item));
-      if (page === 1) total = result.total;
+      const items = result.data;
+      if (page === 1) total = result.meta.total;
       created.push(...items);
       const oldest = items[items.length - 1]?.created_at;
       if (
@@ -442,12 +434,7 @@ export function loadPatientsSince(from: Date) {
 }
 
 export function loadSchedulingInvites() {
-  return cached(
-    "schedulingInvites",
-    async () =>
-      ((await services.schedulingInvites.getAll()) ??
-        []) as SchedulingInviteListItem[]
-  );
+  return cached("schedulingInvites", () => services.schedulingInvites.getAll());
 }
 
 /** Prefetch da Home: agenda do dia (o dashboard carrega ao montar). */
@@ -465,7 +452,7 @@ export function loadTodayAppointmentsCount(now: Date = new Date()) {
   const { from, to } = dayBounds(now);
 
   return cached(`appointments:today:${toDateKey(now)}`, async () => {
-    const { items } = await fetchAllPages<unknown>(page =>
+    const { items } = await fetchAllPages(page =>
       services.appointments.getList({
         page,
         limit: PAGE_LIMIT,
@@ -474,13 +461,11 @@ export function loadTodayAppointmentsCount(now: Date = new Date()) {
       })
     );
 
-    // status normalizado: o legado grava `cancelled` em minúsculas
-    return items
-      .map(normalizeAppointment)
-      .filter(
-        appointment =>
-          appointment.status !== "CANCELLED" && !isAgendaBlock(appointment)
-      ).length;
+    // o service já normaliza o status (o legado grava `cancelled` em minúsculas)
+    return items.filter(
+      appointment =>
+        appointment.status !== "CANCELLED" && !isAgendaBlock(appointment)
+    ).length;
   });
 }
 
@@ -491,36 +476,29 @@ export function loadTodayAppointmentsCount(now: Date = new Date()) {
 // vêm todas as páginas (a API corta em 100 por página) e a busca/filtros são
 // locais. Exames são o catálogo TUSS global, grande demais para isso: paginam
 // no servidor, e a busca usa `/selects` (única rota da API com `q`).
-// Os registros vêm com chaves em snake_case (a API serializa em camelCase).
+// Os services já entregam os registros em snake_case.
 // ============================================================
 
-export type RegistryRow = Record<string, unknown>;
-
-function loadRegistry(
+function loadRegistry<T>(
   key: string,
-  fetchPage: (page: number) => Promise<PagedResponse<unknown>>
-): Promise<AllPages<RegistryRow>> {
-  return cached(key, () =>
-    fetchAllPages<unknown>(fetchPage).then(result => ({
-      truncated: result.truncated,
-      items: result.items.map(item => withSnakeKeys<RegistryRow>(item))
-    }))
-  );
+  fetchPage: (page: number) => Promise<Paginated<T>>
+): Promise<AllPages<T>> {
+  return cached(key, () => fetchAllPages(fetchPage));
 }
 
-export function loadPatients() {
+export function loadPatients(): Promise<AllPages<IPatient>> {
   return loadRegistry("patients:all", page =>
     services.patients.getList({ page, limit: PAGE_LIMIT })
   );
 }
 
-export function loadProfessionals() {
+export function loadProfessionals(): Promise<AllPages<IProfessional>> {
   return loadRegistry("registrations:professionals", page =>
     services.professionals.getList({ page, limit: PAGE_LIMIT })
   );
 }
 
-export function loadProcedures() {
+export function loadProcedures(): Promise<AllPages<IProcedure>> {
   return loadRegistry("registrations:procedures", page =>
     services.procedures.getList({ page, limit: PAGE_LIMIT })
   );
@@ -529,7 +507,7 @@ export function loadProcedures() {
 export type ExamsQuery = { page: number; limit: number; search: string };
 
 /** `total` é null na busca: o `/selects` não devolve o total. */
-export type ExamsPage = { items: RegistryRow[]; total: number | null };
+export type ExamsPage = { items: IExam[]; total: number | null };
 
 export const EXAM_SEARCH_LIMIT = 100;
 
@@ -549,20 +527,15 @@ export function loadExamsPage(query: ExamsQuery): Promise<ExamsPage> {
           page: 1,
           limit: EXAM_SEARCH_LIMIT
         })
-        .then(items => ({
-          items: items.map(item => withSnakeKeys<RegistryRow>(item)),
-          total: null
-        }))
+        .then((items): ExamsPage => ({ items, total: null }))
     );
   }
   return cached(`registrations:exams:page:${query.page}:${query.limit}`, () =>
     services.exams
       .getList({ page: query.page, limit: query.limit })
-      .then(response => ({
-        items: (response.data ?? []).map(item =>
-          withSnakeKeys<RegistryRow>(item)
-        ),
-        total: Number(response.meta?.total ?? response.data?.length ?? 0)
+      .then((response): ExamsPage => ({
+        items: response.data,
+        total: Number(response.meta?.total ?? response.data.length)
       }))
   );
 }

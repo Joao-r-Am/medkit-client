@@ -164,6 +164,7 @@ import FormField from "@/components/ui/FormField.vue";
 import { useSheetDialog } from "@/composables/useSheetDialog";
 import { validateEmptyAndLength3 } from "@/utils/validators";
 import services from "@/services";
+import type { ExamPayload } from "@/interfaces/models";
 import toasty from "@/utils/toast";
 
 defineOptions({ name: "ModalExamEdit" });
@@ -228,10 +229,9 @@ onMounted(async () => {
     state.type.value = data.type ?? "";
     state.specialty.value = data.specialty ?? "";
     state.description.value = data.description ?? "";
-    state.preparation_instructions.value =
-      data.preparationInstructions ?? data.preparation_instructions ?? "";
+    state.preparation_instructions.value = data.preparation_instructions ?? "";
 
-    const rawDuration = data.duration_minutes ?? data.durationMinutes;
+    const rawDuration = data.duration_minutes;
     state.duration_minutes.value = rawDuration ? String(rawDuration) : "";
 
     state.tags.value = Array.isArray(data.tags) ? [...data.tags] : [];
@@ -260,7 +260,7 @@ async function handleSubmit() {
 
     state.is_loading = true;
 
-    const payload: Record<string, unknown> = {
+    const payload: ExamPayload = {
       code: state.code.value || undefined,
       name: state.name.value,
       type: state.type.value || undefined,

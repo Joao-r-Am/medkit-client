@@ -1,5 +1,5 @@
 import { defineBoot } from "#q-app";
-import type { InternalAxiosRequestConfig } from "axios";
+import type { AxiosError, InternalAxiosRequestConfig } from "axios";
 import httpClient from "@/services/http";
 import { reportBytes, startRequest, stopRequest } from "@/stores/global";
 import { useUserStore } from "@/stores/user";
@@ -52,13 +52,15 @@ export default defineBoot(({ router }) => {
 
       return response;
     },
-    error => {
+    (error: AxiosError<{ code?: string } | undefined>) => {
       stopRequest(loadIdOf(error.config));
 
-      const status = error?.response?.status ?? error?.request?.status;
+      // Sem resposta (rede, CORS), o status fica no XMLHttpRequest.
+      const request = error.request as { status?: number } | undefined;
+      const status = error.response?.status ?? request?.status;
 
       if (status === 403) {
-        const code = (error?.response?.data?.code as string) ?? "";
+        const code = error.response?.data?.code ?? "";
         if (
           code === "CLINIC_CONTEXT_REQUIRED" &&
           router.currentRoute.value.path !== NO_CLINIC_REDIRECT

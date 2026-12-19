@@ -53,7 +53,8 @@ type RemoteFilter = Partial<
 
 const props = withDefaults(
   defineProps<{
-    options: Record<string, unknown>[];
+    /** Registros quaisquer: o rótulo e o valor saem de `optionLabel`/`optionValue`. */
+    options: object[];
     optionLabel?: string;
     optionValue?: string;
     label?: string;
@@ -77,10 +78,18 @@ const props = withDefaults(
 
 const model = defineModel<unknown>();
 
-const remoteOptions = ref<SelectOption[]>([]);
+const remoteOptions = ref<object[]>([]);
 const localNeedle = ref("");
 const isLoading = ref(false);
 const initialCache = new Map<string, SelectOption[]>();
+
+/** Lê o rótulo da opção pela chave configurada (`optionLabel`). */
+function labelOf(option: object): string {
+  const value = (option as Record<string, unknown>)[props.optionLabel];
+  return typeof value === "string" || typeof value === "number"
+    ? String(value)
+    : "";
+}
 const showLoading = computed(() => isLoading.value && !model.value);
 let requestSequence = 0;
 let menuUpdate: ((callback: () => void) => void) | null = null;
@@ -90,14 +99,12 @@ function remoteKey() {
   return `${clinicScope()}:${props.resource ?? ""}:${JSON.stringify(props.filterParams ?? {})}`;
 }
 
-const filteredOptions = computed<SelectOption[]>(() => {
+const filteredOptions = computed<object[]>(() => {
   if (!props.resource) {
     const needle = localNeedle.value.trim().toLowerCase();
     if (!needle) return props.options;
     return props.options.filter(option =>
-      String(option[props.optionLabel] ?? "")
-        .toLowerCase()
-        .includes(needle)
+      labelOf(option).toLowerCase().includes(needle)
     );
   }
   return remoteOptions.value;

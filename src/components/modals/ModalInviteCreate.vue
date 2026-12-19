@@ -15,9 +15,9 @@
       <!-- Link gerado -->
       <div v-else-if="invite" class="mk-invite" data-test="invite-generated">
         <p class="mk-eyebrow">Link gerado</p>
-        <div class="mk-invite__link" data-test="invite-url">{{
-          invite.url
-        }}</div>
+        <div class="mk-invite__link" data-test="invite-url">
+          {{ invite.url }}
+        </div>
         <p class="mk-invite__meta mk-num">
           Válido até {{ expiresLabel }} · vale para 1 agendamento
         </p>
@@ -200,7 +200,7 @@ import FormField from "@/components/ui/FormField.vue";
 import { useSession } from "@/composables/useSession";
 import { useSheetDialog } from "@/composables/useSheetDialog";
 import services from "@/services";
-import { loadProfessionalOptions } from "@/services/queries";
+import { loadProcedures, loadProfessionalOptions } from "@/services/queries";
 import toasty from "@/utils/toast";
 import { formatDate } from "@/utils/date";
 import type {
@@ -312,31 +312,37 @@ onMounted(async () => {
 async function loadOptions() {
   type OptionItem = { id: string; name?: string };
   const toOption = (item: OptionItem): Option => ({
-    label: String(item.name ?? item.id),
-    value: String(item.id)
+    label: item.name ?? item.id,
+    value: item.id
   });
+  const none: OptionItem[] = [];
 
+  // Procedimentos da clínica vêm inteiros; exames são o catálogo global, então
+  // a lista mostra a primeira página (100), como antes.
   const [professionalList, procedures, exams] = await Promise.all([
-    loadProfessionalOptions().catch(() => [] as OptionItem[]),
-    services.procedures.getAll().catch(() => [] as OptionItem[]),
-    services.exams.getAll().catch(() => [] as OptionItem[])
+    loadProfessionalOptions().catch(() => none),
+    loadProcedures()
+      .then(result => result.items)
+      .catch(() => none),
+    services.exams
+      .getList({ page: 1, limit: 100 })
+      .then(result => result.data)
+      .catch(() => none)
   ]);
 
-  professionals.value = ((professionalList ?? []) as OptionItem[]).map(
-    toOption
-  );
+  professionals.value = professionalList.map(toOption);
   serviceOptions.value = [
-    ...((procedures ?? []) as OptionItem[]).map(item => ({
+    ...procedures.map(item => ({
       key: `procedure:${item.id}`,
       kind: "procedure" as const,
-      id: String(item.id),
-      label: String(item.name ?? item.id)
+      id: item.id,
+      label: item.name ?? item.id
     })),
-    ...((exams ?? []) as OptionItem[]).map(item => ({
+    ...exams.map(item => ({
       key: `exam:${item.id}`,
       kind: "exam" as const,
-      id: String(item.id),
-      label: String(item.name ?? item.id)
+      id: item.id,
+      label: item.name ?? item.id
     }))
   ];
 }
@@ -360,6 +366,7 @@ async function generate() {
     invite.value = await services.schedulingInvites.create(buildPayload());
     revoked.value = false;
   } catch (err) {
+    console.error("Erro ao gerar link de agendamento", err);
     toasty.errorToasty(
       { title: "Não foi possível gerar o link", msg: "Tente novamente" },
       err

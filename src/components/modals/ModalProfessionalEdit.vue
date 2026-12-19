@@ -143,6 +143,7 @@ import {
   formatDocument
 } from "@/utils/validators";
 import services from "@/services";
+import type { ProfessionalPayload } from "@/interfaces/models";
 import toasty from "@/utils/toast";
 
 defineOptions({ name: "ModalProfessionalEdit" });
@@ -220,11 +221,11 @@ onMounted(async () => {
     state.name.value = data.name;
     state.document.value = formatDocument(data.document ?? "");
     state.specialty.value = data.specialty ?? "";
-    state.registration_number.value = data.registrationNumber ?? "";
+    state.registration_number.value = data.registration_number ?? "";
     state.phone.value = data.phone ?? "";
     state.email.value = data.email ?? "";
 
-    const rawDate = data.birth_date ?? data.birthDate;
+    const rawDate = data.birth_date;
     if (rawDate) {
       state.birth_date.value = new Date(rawDate);
     }
@@ -258,7 +259,7 @@ async function handleSubmit() {
 
     state.is_loading = true;
 
-    const payload: Record<string, unknown> = {
+    const payload: ProfessionalPayload = {
       name: state.name.value,
       document: state.document.value.replace(/\D/g, ""),
       specialty: state.specialty.value || undefined,

@@ -221,15 +221,16 @@ describe("ModalAppointmentEdit", () => {
   });
 
   it("na edição, o horário do próprio agendamento não aparece ocupado", async () => {
+    // O service entrega o agendamento já em snake_case (normalizeAppointment).
     mocks.getById.mockResolvedValue({
       data: {
         id: "x",
-        professionalId: "p1",
-        patientId: "pa1",
+        professional_id: "p1",
+        patient_id: "pa1",
         status: "SCHEDULED",
-        scheduleSlotId: "s2",
-        startTime: at(10),
-        endTime: at(10, 30)
+        schedule_slot_id: "s2",
+        start_time: at(10),
+        end_time: at(10, 30)
       },
       error: null
     });

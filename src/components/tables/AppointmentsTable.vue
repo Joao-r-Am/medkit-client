@@ -57,19 +57,15 @@ import StatusChip from "@/components/ui/StatusChip.vue";
 import { serviceLabel } from "@/utils/appointment-utils";
 import { formatDate, formatTime } from "@/utils/date";
 import { formatPhone } from "@/utils/format";
+import type { CalendarAppointment } from "@/components/calendar/calendar.types";
 
 defineOptions({ name: "AppointmentsTable" });
 
-type Row = {
-  patient?: { name?: string; phone?: string } | null;
-  startTime?: string | Date;
-  endTime?: string | Date;
-  [key: string]: unknown;
-};
+type Row = CalendarAppointment;
 
 withDefaults(
   defineProps<{
-    appointments: Record<string, unknown>[];
+    appointments: Row[];
     /** Mostra o skeleton no lugar da tabela enquanto a aba carrega. */
     loading?: boolean;
     /** Editar/excluir só para quem tem `appointments.write`. */
@@ -79,8 +75,8 @@ withDefaults(
 );
 
 const emit = defineEmits<{
-  edit: [appointment: Record<string, unknown>];
-  remove: [appointment: Record<string, unknown>];
+  edit: [appointment: Row];
+  remove: [appointment: Row];
 }>();
 
 const NOWRAP = {
@@ -88,7 +84,7 @@ const NOWRAP = {
   headerClasses: "app-table__nowrap"
 };
 
-const columns: QTableColumn[] = [
+const columns: QTableColumn<Row>[] = [
   { name: "patient", label: "Paciente", field: "patient", align: "left" },
   {
     name: "professional",
@@ -106,7 +102,7 @@ const columns: QTableColumn[] = [
   {
     name: "service",
     label: "Exame / procedimento",
-    field: "service",
+    field: row => serviceLabel(row),
     align: "left"
   },
   {
@@ -116,7 +112,7 @@ const columns: QTableColumn[] = [
     align: "left",
     ...NOWRAP
   },
-  { name: "actions", label: "Ações", field: "actions", align: "right" }
+  { name: "actions", label: "Ações", field: "id", align: "right" }
 ];
 
 function patientName(row: Row): string {

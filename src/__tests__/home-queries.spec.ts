@@ -2,19 +2,33 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   appointmentsGetList: vi.fn(),
-  patientsGetPage: vi.fn(),
+  patientsGetList: vi.fn(),
   members: vi.fn(),
   invitationsList: vi.fn()
 }));
 
-vi.mock("@/services/index", () => ({
-  default: {
-    appointments: { getList: mocks.appointmentsGetList },
-    patients: { getPage: mocks.patientsGetPage },
-    clinics: { members: mocks.members },
-    invitations: { list: mocks.invitationsList }
-  }
-}));
+vi.mock("@/services/index", async () => {
+  const { convertPage } = await import("@/__tests__/helpers/service-shape");
+  const shape =
+    await vi.importActual<typeof import("@/utils/api-shape")>(
+      "@/utils/api-shape"
+    );
+  return {
+    default: {
+      appointments: {
+        getList: convertPage(
+          mocks.appointmentsGetList,
+          shape.normalizeAppointment
+        )
+      },
+      patients: {
+        getList: convertPage(mocks.patientsGetList, shape.toPatient)
+      },
+      clinics: { members: mocks.members },
+      invitations: { list: mocks.invitationsList }
+    }
+  };
+});
 
 import {
   clearCache,
@@ -63,20 +77,20 @@ describe("loaders da Home", () => {
   });
 
   it("pacientes recentes trazem o total cadastrado e caem no invalidate('patients')", async () => {
-    mocks.patientsGetPage.mockResolvedValue({
+    mocks.patientsGetList.mockResolvedValue({
       data: [{ id: "p1", name: "Ana" }],
-      total: 61
+      meta: { total: 61, lastPage: 13 }
     });
 
     await expect(loadRecentPatients()).resolves.toEqual({
       items: [{ id: "p1", name: "Ana" }],
       total: 61
     });
-    expect(mocks.patientsGetPage).toHaveBeenCalledWith({ page: 1, limit: 5 });
+    expect(mocks.patientsGetList).toHaveBeenCalledWith({ page: 1, limit: 5 });
 
     invalidate("patients");
     await loadRecentPatients();
-    expect(mocks.patientsGetPage).toHaveBeenCalledTimes(2);
+    expect(mocks.patientsGetList).toHaveBeenCalledTimes(2);
   });
 
   it("equipe conta só membros ativos e convites pendentes não expirados", async () => {
