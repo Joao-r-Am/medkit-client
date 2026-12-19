@@ -1,83 +1,65 @@
 <template>
-  <div>
+  <div class="mk-manage">
     <template v-if="cancelled">
-      <i
-        class="fa-solid fa-calendar-xmark text-h3 text-grey-5"
-        style="display: block"
-      />
-      <h2 class="text-h6 q-mt-sm q-mb-xs">Agendamento cancelado</h2>
-      <p class="agendar-muted q-mb-md">
-        Seu horário foi liberado. Caso precise de um novo agendamento, entre em
-        contato
-        {{ phoneContact }}.
-      </p>
+      <div class="mk-manage__result" data-test="manage-cancelled">
+        <q-icon name="sym_o_event_busy" size="48px" class="text-muted" />
+        <h1 class="mk-step-title">Agendamento cancelado</h1>
+        <p class="mk-step-lead">
+          Seu horário foi liberado. Caso precise de um novo agendamento, entre
+          em contato {{ phoneContact }}.
+        </p>
+      </div>
     </template>
 
     <template v-else>
-      <i
-        class="fa-solid fa-calendar-check text-h3 text-primary"
-        style="display: block"
-      />
-      <h2 class="text-h6 q-mt-sm q-mb-xs">Você tem um horário confirmado</h2>
-      <p class="agendar-muted q-mb-lg">
-        Este link já foi utilizado para agendar. Gerencie seu horário abaixo.
+      <h1 class="mk-step-title">Você tem um horário marcado</h1>
+      <p class="mk-step-lead">
+        Este link já foi usado para agendar. Gerencie seu horário abaixo.
       </p>
 
-      <q-card flat bordered class="agendar-summary q-mb-lg">
-        <q-card-section>
-          <div class="row items-center no-wrap">
-            <div class="agendar-summary__date">
-              <span class="agendar-summary__day">{{ dayLabel }}</span>
-              <span class="agendar-summary__month">{{ monthLabel }}</span>
-            </div>
-            <div class="agendar-summary__info">
-              <p class="text-subtitle1 text-weight-bold q-mb-none">{{
-                timeLabel
-              }}</p>
-              <p class="agendar-muted q-mb-none">{{ clinic.name }}</p>
-            </div>
-          </div>
-          <q-chip
-            dense
-            outline
-            color="primary"
-            class="q-mt-sm"
-            :label="statusLabel"
-            :icon="statusIcon"
+      <div class="mk-manage__summary" data-test="manage-summary">
+        <div class="mk-manage__date" aria-hidden="true">
+          <strong class="mk-num">{{ dayLabel }}</strong>
+          <span>{{ monthLabel }}</span>
+        </div>
+        <div class="mk-manage__info">
+          <strong class="mk-num">{{ timeLabel }}</strong>
+          <span>{{ clinic.name }}</span>
+          <StatusChip
+            v-if="appointment.status"
+            :status="appointment.status"
+            class="mk-manage__status"
           />
-        </q-card-section>
-      </q-card>
-
-      <div class="column q-gutter-sm">
-        <q-btn
-          unelevated
-          no-caps
-          icon="fa-solid fa-file-pdf"
-          label="Baixar convite (PDF)"
-          class="app-btn-primary"
-          @click="downloadPdf"
-        />
-        <q-btn
-          outline
-          no-caps
-          icon="fa-solid fa-calendar-plus"
-          label="Baixar convite (.ics)"
-          @click="downloadIcs"
-        />
-        <q-btn
-          outline
-          no-caps
-          color="negative"
-          icon="fa-solid fa-xmark"
-          label="Cancelar agendamento"
-          :loading="canceling"
-          @click="confirmCancel"
-        />
+        </div>
       </div>
-      <p class="agendar-muted text-caption q-mt-md">
+
+      <q-btn
+        color="primary"
+        class="full-width"
+        icon="sym_o_picture_as_pdf"
+        label="Baixar convite (PDF)"
+        @click="downloadPdf"
+      />
+      <q-btn
+        class="mk-btn-secondary full-width"
+        icon="sym_o_event"
+        label="Adicionar ao calendário (.ics)"
+        @click="downloadIcs"
+      />
+      <q-btn
+        flat
+        color="negative"
+        class="full-width"
+        icon="sym_o_event_busy"
+        label="Cancelar agendamento"
+        :loading="canceling"
+        data-test="manage-cancel"
+        @click="confirmCancel"
+      />
+      <p class="mk-manage__hint">
         O PDF reúne os dados do horário e um QR Code para reabrir esta tela.
-        Para adicionar ao calendário do seu celular, baixe o arquivo .ics e
-        abra-o no seu app de calendário.
+        Para adicionar ao calendário do celular, baixe o arquivo .ics e abra no
+        seu app de calendário.
       </p>
     </template>
   </div>
@@ -86,6 +68,7 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 import { Dialog } from "quasar";
+import StatusChip from "@/components/ui/StatusChip.vue";
 import publicScheduling from "@/services/public-scheduling";
 import { formatDate, formatTime } from "@/utils/date";
 import toasty from "@/utils/toast";
@@ -122,15 +105,6 @@ const monthLabel = computed(() => {
 const timeLabel = computed(
   () => `${formatDate(start.value)} às ${formatTime(start.value)}`
 );
-
-const statusLabel = computed(() => {
-  const status = props.appointment.status ?? "";
-  if (status.toUpperCase() === "CONFIRMED") return "Confirmado";
-  if (status.toUpperCase() === "SCHEDULED") return "Agendado";
-  return status;
-});
-
-const statusIcon = computed(() => "fa-solid fa-circle-check");
 
 const phoneContact = computed(() =>
   props.clinic.phone ? `pelo ${props.clinic.phone}` : "com a clínica"
@@ -188,39 +162,74 @@ async function doCancel() {
 </script>
 
 <style scoped lang="scss">
-.agendar-muted {
-  color: var(--app-muted);
-  font-size: 0.875rem;
+.mk-manage {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
 }
 
-.agendar-summary {
+.mk-manage__result {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  text-align: center;
+}
+
+.mk-manage__summary {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px;
+  background: var(--mk-sand);
+  border-radius: 14px;
+}
+
+.mk-manage__date {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  background: #fff;
   border-radius: 10px;
 
-  .agendar-summary__date {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    width: 56px;
-    height: 56px;
-    margin-right: 16px;
-    background: var(--app-soft);
-    border-radius: 10px;
-
-    .agendar-summary__day {
-      font-size: 1.25rem;
-      font-weight: 700;
-      line-height: 1;
-      color: var(--app-dark);
-    }
-
-    .agendar-summary__month {
-      margin-top: 2px;
-      font-size: 0.7rem;
-      font-weight: 600;
-      text-transform: uppercase;
-      color: var(--app-muted);
-    }
+  strong {
+    font-size: 20px;
+    line-height: 1;
+    color: var(--mk-ink);
   }
+
+  span {
+    margin-top: 2px;
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    color: var(--mk-muted);
+  }
+}
+
+.mk-manage__info {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+
+  strong {
+    color: var(--mk-ink);
+  }
+
+  span {
+    font-size: 14px;
+    color: var(--mk-graphite);
+  }
+}
+
+.mk-manage__hint {
+  margin: 0;
+  font-size: 13px;
+  color: var(--mk-muted);
 }
 </style>

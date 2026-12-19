@@ -1,113 +1,106 @@
 <template>
-  <div class="app-accept-invite">
-    <main class="app-accept-invite__main">
-      <div class="app-accept-invite__card">
-        <div v-if="loading" class="column items-center q-gutter-md q-py-lg">
-          <q-spinner color="primary" size="32px" />
-          <p class="text-body2 text-grey-7 q-my-none">Carregando convite...</p>
+  <AuthShell
+    headline="Sua equipe está esperando"
+    lead="Aceite o convite para entrar na clínica com o papel que o administrador escolheu."
+  >
+    <div class="mk-accept">
+      <div v-if="loading" class="mk-accept__loading">
+        <q-spinner color="primary" size="32px" />
+        <p>Carregando convite…</p>
+      </div>
+
+      <div
+        v-else-if="previewError"
+        class="mk-accept__error"
+        data-test="preview-error"
+      >
+        <q-icon name="sym_o_link_off" size="44px" />
+        <h1 class="mk-step-title">Convite indisponível</h1>
+        <p class="mk-step-lead">{{ previewError }}</p>
+        <q-btn
+          class="mk-btn-secondary"
+          label="Ir para o MedKit"
+          @click="goToAuth"
+        />
+      </div>
+
+      <template v-else-if="preview">
+        <p class="mk-eyebrow">Convite de equipe</p>
+        <h1 class="mk-step-title"
+          >Você foi convidado para a {{ preview.clinic.name }}</h1
+        >
+
+        <div class="mk-accept__card">
+          <div v-if="preview.role" class="mk-accept__role">
+            <RoleTag :role="preview.role.name" />
+            <p v-if="ROLE_DESCRIPTIONS[preview.role.name]">
+              {{ ROLE_DESCRIPTIONS[preview.role.name] }}
+            </p>
+          </div>
+          <dl class="mk-accept__details">
+            <div>
+              <dt>Para</dt>
+              <dd>{{ preview.email }}</dd>
+            </div>
+            <div v-if="preview.invited_by">
+              <dt>Enviado por</dt>
+              <dd>{{ preview.invited_by }}</dd>
+            </div>
+            <div>
+              <dt>Expira em</dt>
+              <dd class="mk-num">{{ formatDate(preview.expires_at) }}</dd>
+            </div>
+          </dl>
         </div>
 
-        <template v-else-if="previewError">
-          <div
-            class="column items-center q-gutter-md q-py-lg"
-            data-test="preview-error"
-          >
-            <q-icon name="error_outline" size="48px" color="negative" />
-            <h1 class="text-h6 text-weight-bolder text-grey-8 q-my-none">
-              Convite indisponível
-            </h1>
-            <p class="text-body2 text-grey-7 text-center q-mb-none">
-              {{ previewError }}
-            </p>
-            <q-btn
-              outline
-              no-caps
-              color="primary"
-              label="Ir para o Medkit"
-              @click="goToAuth"
-            />
-          </div>
-        </template>
+        <p
+          v-if="!hasSession"
+          class="mk-accept__notice"
+          data-test="login-required"
+        >
+          Entre ou crie sua conta com o e-mail
+          <strong>{{ preview.email }}</strong> para aceitar o convite.
+        </p>
 
-        <template v-else-if="preview">
-          <div class="column q-gutter-sm">
-            <q-icon name="mark_email_read" size="40px" color="primary" />
-            <h1 class="text-h6 text-weight-bolder text-grey-8 q-my-none">
-              Convite para {{ preview.clinic.name }}
-            </h1>
-            <p class="text-body2 text-grey-7 q-my-none">
-              <span v-if="preview.role">
-                Papel: {{ roleLabel(preview.role.name) }} ·
-              </span>
-              Convite para <strong>{{ preview.email }}</strong>
-            </p>
-            <p
-              v-if="preview.invited_by"
-              class="text-caption text-grey-6 q-my-none"
-            >
-              Enviado por {{ preview.invited_by }}
-            </p>
-            <p class="text-caption text-grey-6 q-my-none">
-              Expira em {{ formatDate(preview.expires_at) }}
-            </p>
-          </div>
-
-          <q-banner
-            v-if="!hasSession"
-            rounded
-            dense
-            class="q-mt-md"
-            style="background-color: #fbf2e3"
-            data-test="login-required"
-          >
-            <p class="text-body2 q-my-none">
-              Entre ou crie sua conta com o e-mail
-              <strong>{{ preview.email }}</strong> para aceitar o convite.
-            </p>
-          </q-banner>
-
-          <div class="column q-gutter-sm q-mt-lg">
-            <q-btn
-              v-if="hasSession"
-              unelevated
-              no-caps
-              color="primary"
-              icon="check_circle"
-              label="Aceitar convite"
-              :loading="accepting"
-              data-test="accept-invite"
-              @click="accept"
-            />
-            <q-btn
-              v-else
-              unelevated
-              no-caps
-              color="primary"
-              icon="login"
-              label="Entrar ou criar conta"
-              data-test="go-to-auth"
-              @click="goToAuthWithInvite"
-            />
-            <q-btn
-              v-if="hasSession"
-              flat
-              no-caps
-              color="primary"
-              label="Usar outra conta"
-              data-test="switch-account"
-              @click="logoutAndGoToAuth"
-            />
-          </div>
-        </template>
-      </div>
-    </main>
-  </div>
+        <q-btn
+          v-if="hasSession"
+          color="primary"
+          class="full-width"
+          icon="sym_o_check_circle"
+          label="Aceitar convite"
+          :loading="accepting"
+          data-test="accept-invite"
+          @click="accept"
+        />
+        <q-btn
+          v-else
+          color="primary"
+          class="full-width"
+          icon="sym_o_login"
+          label="Entrar ou criar conta"
+          data-test="go-to-auth"
+          @click="goToAuthWithInvite"
+        />
+        <button
+          v-if="hasSession"
+          type="button"
+          class="mk-link"
+          data-test="switch-account"
+          @click="logoutAndGoToAuth"
+        >
+          Usar outra conta
+        </button>
+      </template>
+    </div>
+  </AuthShell>
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
 import { useQuasar } from "quasar";
 import { useRoute, useRouter } from "vue-router";
+import AuthShell from "@/components/auth/AuthShell.vue";
+import RoleTag from "@/components/ui/RoleTag.vue";
 import services from "@/services";
 import { useClinicStore } from "@/stores/clinic";
 import { useUserStore } from "@/stores/user";
@@ -117,7 +110,7 @@ import {
   clearPendingInviteToken,
   storePendingInviteToken
 } from "@/utils/pending-invite";
-import { roleLabel } from "@/utils/roles";
+import { ROLE_DESCRIPTIONS } from "@/utils/team";
 import type { IPublicInvitation } from "@/interfaces/invitation";
 
 defineOptions({ name: "AcceptInvitePage" });
@@ -233,26 +226,84 @@ async function handleAcceptError(error: unknown): Promise<void> {
 }
 </script>
 
-<style scoped>
-.app-accept-invite {
+<style scoped lang="scss">
+.mk-accept {
   display: flex;
-  min-height: 100vh;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.mk-accept .mk-eyebrow {
+  margin: 0;
+}
+
+.mk-accept__loading,
+.mk-accept__error {
+  display: flex;
+  flex-direction: column;
   align-items: center;
-  justify-content: center;
-  padding: 24px;
-  background: #fbf2e3;
+  gap: 12px;
+  padding: 16px 0;
+  text-align: center;
+  color: var(--mk-muted);
+
+  p {
+    margin: 0;
+  }
 }
 
-.app-accept-invite__main {
-  width: 100%;
-  max-width: 28rem;
+.mk-accept__card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px;
+  background: var(--mk-sand);
+  border-radius: 14px;
 }
 
-.app-accept-invite__card {
-  padding: 32px;
-  background: #fff;
-  border-radius: 12px;
-  box-shadow: 0 20px 50px rgba(42, 26, 26, 0.08);
-  outline: 1px solid rgba(42, 26, 26, 0.08);
+.mk-accept__role {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+
+  p {
+    margin: 0;
+    font-size: 14px;
+    color: var(--mk-graphite);
+  }
+}
+
+.mk-accept__details {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+
+  div {
+    display: flex;
+    gap: 8px;
+  }
+
+  dt {
+    min-width: 92px;
+    font-size: 13px;
+    color: var(--mk-muted);
+  }
+
+  dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+    color: var(--mk-ink);
+  }
+}
+
+.mk-accept__notice {
+  margin: 0;
+  padding: 10px 14px;
+  font-size: 14px;
+  color: #6e500f;
+  background: #f8edd6;
+  border-radius: 10px;
 }
 </style>

@@ -131,6 +131,8 @@ npm run dev            # validação visual
 
 ## Pendências / próximos passos
 
+> Atualização (redesign): os itens 1, 3 e 4 foram resolvidos — calendário e semana existem, `FeedbackCard` foi removido e os testes rodam em Vitest (`pnpm test:run`).
+
 1. **AppointmentCalendar**: componente de calendário do original (377 linhas) ainda não portado — a página de agendamentos usa apenas a tabela. Candidato a `QCalendar` (extensão oficial) ou `QDate` custom.
 2. **Validação visual completa** com API rodando (`npm run dev` no medkit-api + `quasar dev`): login → home → pacientes → agendamentos → cadastros.
 3. **Feedbacks**: `FeedbackCard`/`FeedbackCardLoading` portados mas sem view consumindo (no original também não há rota de feedbacks ativa além da Credentials que referencia o script).
@@ -147,4 +149,46 @@ npm run dev            # validação visual
 
 ## Próximo passo
 
-Migração estrutural **concluída** (todas as fases 0–7 ✅). Restam os itens de "Pendências" acima — começar pela validação visual com a API ativa.
+Migração estrutural **concluída** (todas as fases 0–7 ✅). Depois dela veio o redesign, descrito abaixo.
+
+---
+
+# Redesign (branch `feat/redesign`)
+
+Fonte: o canvas "MedKit — Redesign do sistema" (claude.ai). Algumas notas da migração acima ficaram históricas: a barra inferior voltou no celular, o breakpoint agora é 900px e as classes `.app-*` saíram.
+
+## Fases
+
+| Fase | Escopo                                                                                            |
+| ---- | ------------------------------------------------------------------------------------------------- |
+| 0    | Tema: paleta, fontes self-hosted (Plus Jakarta Sans, Fraunces), tokens `--mk-*`, Material Symbols |
+| 1    | Componentes base em `components/ui/` e `AppTable` com cartões abaixo de 900px                     |
+| 2    | Layout: menu lateral casca, cabeçalho com busca e troca de clínica, barra inferior no celular     |
+| 3    | Landing, login em dois passos, criar conta, minhas clínicas                                       |
+| 4    | Home, perfil, configurações (nova); `/credentials` removida                                       |
+| 5    | Agendamentos: tabela, calendário e semana; modais de agendamento e de convite                     |
+| 6    | Cadastros: pacientes, profissionais, procedimentos e exames                                       |
+| 7    | Equipe: lista única de membros e convites                                                         |
+| 8    | Agendamento público e aceite de convite no `AuthShell`; limpeza; tipagem                          |
+
+## Peças reaproveitáveis
+
+- **`components/ui/`:** `PageHeader`, `ListToolbar`, `AppDialogShell` (modal que vira folha de baixo no celular), `FormField`, `RowActions`, `StatusChip`, `RoleTag`, `AvatarInitials`, `IdentityCell`, `StatTile`, `LoadError`, `SoonBadge` e `SoonFeature`.
+- **`components/auth/AuthShell.vue`:** moldura das telas fora do app (login, criar conta, agendamento público, aceite de convite).
+- **Composables:** `useCompact` (abaixo de 900px), `useSheetDialog`, `useSession`, `useRegistryList` (listas de cadastro com recarga na troca de clínica).
+- **`services/queries.ts`:** loaders com cache por chave; `invalidate("prefixo")` recarrega o que depende daquilo.
+
+## Convenções
+
+- **Cores e medidas** só pelos tokens `--mk-*` de `css/app.scss` (lista no `AGENTS.md` da raiz). Classes globais: `.mk-pill`, `.mk-chip`, `.mk-form-grid`, `.mk-btn-secondary`, `.mk-icon-btn`, `.mk-num`, `.mk-serif`, `.mk-eyebrow`, `.mk-notice`, `.mk-step-title`, `.mk-link`.
+- **Ícones** de linha com prefixo `sym_o_`. O Font Awesome foi removido.
+- **Sem endpoint:** o controle aparece desabilitado dentro de `SoonFeature` (ou com `SoonBadge`) e entra em [`BACKLOG-API.md`](BACKLOG-API.md). Texto que prometa algo que a API não faz não entra.
+
+## Armadilhas
+
+- A API responde em **camelCase**; o front usa snake_case nas interfaces e converte com `withSnakeKeys`.
+- As listas da API têm teto de **100 itens por página**. Para ler tudo, use `fetchAllPages` (para em 30 páginas e avisa que cortou).
+- Busca com `q` só existe em `/selects`, sem total.
+- Filtros de data: `date_to` precisa ir até o fim do dia.
+- O router está em modo **hash**; links montados à mão precisam de `#/`.
+- O catálogo de exames é global e só o usuário root da plataforma (`accessType === 0`) pode alterar.

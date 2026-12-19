@@ -1,19 +1,24 @@
 <template>
-  <div>
+  <div class="mk-booking">
     <!-- Cabeçalho do passo -->
     <header
       v-if="step !== 'done' && step !== 'cancelled'"
-      class="agendar-step-header q-mb-md"
+      class="mk-booking__head"
     >
-      <q-linear-progress
-        :value="stepProgress"
-        color="primary"
-        track-color="grey-2"
-        size="6px"
-        class="q-mb-md"
-      />
-      <h1 class="text-h6 q-mb-none">{{ stepTitle }}</h1>
-      <p class="agendar-muted q-mb-none">{{ stepSubtitle }}</p>
+      <div
+        class="mk-booking__progress"
+        role="progressbar"
+        :aria-valuenow="Math.round(stepProgress * 100)"
+        aria-valuemin="0"
+        aria-valuemax="100"
+        aria-label="Progresso do agendamento"
+      >
+        <span :style="{ width: `${stepProgress * 100}%` }" />
+      </div>
+      <template v-if="step !== 'identify'">
+        <h1 class="mk-step-title">{{ stepTitle }}</h1>
+        <p class="mk-step-lead">{{ stepSubtitle }}</p>
+      </template>
     </header>
 
     <!-- Passo: identificar -->
@@ -24,126 +29,117 @@
     />
 
     <!-- Passo: profissional -->
-    <div v-else-if="step === 'professional'">
-      <div class="column q-gutter-sm">
+    <div v-else-if="step === 'professional'" class="mk-booking__step">
+      <p v-if="loadingProfessionals" class="mk-booking__hint">
+        Carregando profissionais…
+      </p>
+      <div v-else class="mk-booking__options" role="radiogroup">
         <button
           v-for="professional in professionals"
           :key="professional.id"
           type="button"
-          class="agendar-option"
+          role="radio"
+          class="mk-option"
           :class="{
-            'agendar-option--selected': professional.id === chosenProfessionalId
+            'mk-option--selected': professional.id === chosenProfessionalId
           }"
+          :aria-checked="professional.id === chosenProfessionalId"
+          data-test="professional-option"
           @click="pickProfessional(professional.id)"
         >
-          <i class="fa-solid fa-user-doctor text-grey-6" />
-          <span class="agendar-option__text">
-            <span class="text-weight-bold">{{ professional.name }}</span>
-            <span
-              v-if="professional.specialty"
-              class="text-caption agendar-muted"
-            >
-              {{ professional.specialty }}
-            </span>
+          <AvatarInitials :name="professional.name" :size="36" />
+          <span class="mk-option__text">
+            <strong>{{ professional.name }}</strong>
+            <span v-if="professional.specialty">{{
+              professional.specialty
+            }}</span>
           </span>
         </button>
       </div>
       <q-btn
         v-if="professionals.length > 0"
-        unelevated
-        no-caps
-        class="app-btn-primary full-width q-mt-md"
-        icon="fa-solid fa-arrow-right"
+        color="primary"
+        class="full-width"
+        icon-right="sym_o_arrow_forward"
         label="Continuar"
         :disable="!chosenProfessionalId"
+        data-test="professional-continue"
         @click="advanceFromProfessional"
       />
     </div>
 
     <!-- Passo: serviço -->
-    <div v-else-if="step === 'service'">
-      <template v-if="!loadingServices">
+    <div v-else-if="step === 'service'" class="mk-booking__step">
+      <p v-if="loadingServices" class="mk-booking__hint">
+        Carregando serviços…
+      </p>
+      <template v-else>
         <p
           v-if="services.procedures.length === 0 && services.exams.length === 0"
-          class="agendar-muted q-mb-sm"
+          class="mk-booking__hint"
         >
           Nenhum serviço disponível para este profissional no momento.
         </p>
         <template v-else>
-          <p
-            class="text-weight-bold text-caption text-uppercase agendar-muted q-mb-xs"
-          >
-            Procedimentos
-          </p>
-          <template v-if="services.procedures.length === 0">
-            <p class="text-caption agendar-muted q-mb-sm">
-              Nenhum procedimento vinculado.
-            </p>
-          </template>
-          <button
-            v-for="procedure in services.procedures"
-            :key="procedure.id"
-            type="button"
-            class="agendar-option"
-            :class="{
-              'agendar-option--selected': isServiceSelected(
-                'procedure',
-                procedure.id
-              )
-            }"
-            @click="pickService('procedure', procedure)"
-          >
-            <i class="fa-solid fa-syringe text-grey-6" />
-            <span class="agendar-option__text">
-              <span class="text-weight-bold">{{ procedure.name }}</span>
-              <span class="text-caption agendar-muted">{{
-                procedure.description
-              }}</span>
-            </span>
-            <span
-              v-if="procedure.duration_minutes"
-              class="text-caption agendar-muted"
+          <section v-if="services.procedures.length" class="mk-booking__group">
+            <h2 class="mk-eyebrow">Procedimentos</h2>
+            <button
+              v-for="procedure in services.procedures"
+              :key="procedure.id"
+              type="button"
+              class="mk-option"
+              :class="{
+                'mk-option--selected': isServiceSelected(
+                  'procedure',
+                  procedure.id
+                )
+              }"
+              :aria-pressed="isServiceSelected('procedure', procedure.id)"
+              data-test="procedure-option"
+              @click="pickService('procedure', procedure)"
             >
-              {{ procedure.duration_minutes }} min
-            </span>
-          </button>
+              <q-icon name="sym_o_medical_services" size="22px" />
+              <span class="mk-option__text">
+                <strong>{{ procedure.name }}</strong>
+                <span v-if="procedure.description">{{
+                  procedure.description
+                }}</span>
+              </span>
+              <span v-if="procedure.duration_minutes" class="mk-option__aside">
+                {{ procedure.duration_minutes }} min
+              </span>
+            </button>
+          </section>
 
-          <p
-            class="text-weight-bold text-caption text-uppercase agendar-muted q-mt-md q-mb-xs"
-          >
-            Exames
-          </p>
-          <template v-if="services.exams.length === 0">
-            <p class="text-caption agendar-muted q-mb-sm">
-              Nenhum exame vinculado.
-            </p>
-          </template>
-          <button
-            v-for="exam in services.exams"
-            :key="exam.id"
-            type="button"
-            class="agendar-option"
-            :class="{
-              'agendar-option--selected': isServiceSelected('exam', exam.id)
-            }"
-            @click="pickService('exam', exam)"
-          >
-            <i class="fa-solid fa-microscope text-grey-6" />
-            <span class="agendar-option__text">
-              <span class="text-weight-bold">{{ exam.name }}</span>
-              <span class="text-caption agendar-muted">{{
-                exam.description
-              }}</span>
-            </span>
-          </button>
+          <section v-if="services.exams.length" class="mk-booking__group">
+            <h2 class="mk-eyebrow">Exames</h2>
+            <button
+              v-for="exam in services.exams"
+              :key="exam.id"
+              type="button"
+              class="mk-option"
+              :class="{
+                'mk-option--selected': isServiceSelected('exam', exam.id)
+              }"
+              :aria-pressed="isServiceSelected('exam', exam.id)"
+              data-test="exam-option"
+              @click="pickService('exam', exam)"
+            >
+              <q-icon name="sym_o_biotech" size="22px" />
+              <span class="mk-option__text">
+                <strong>{{ exam.name }}</strong>
+                <span v-if="exam.description">{{ exam.description }}</span>
+              </span>
+            </button>
+          </section>
 
           <q-btn
-            unelevated
-            no-caps
-            class="app-btn-primary full-width q-mt-md"
-            icon="fa-solid fa-arrow-right"
+            color="primary"
+            class="full-width"
+            icon-right="sym_o_arrow_forward"
             label="Continuar"
             :disable="!chosenService"
+            data-test="service-continue"
             @click="advanceFromService"
           />
         </template>
@@ -151,164 +147,162 @@
     </div>
 
     <!-- Passo: horário -->
-    <div v-else-if="step === 'slot'">
-      <div class="row q-col-gutter-sm q-mb-md">
-        <q-btn
-          v-for="day in days"
-          :key="day.date"
-          unelevated
-          no-caps
-          :outline="activeDay?.date !== day.date"
-          color="primary"
-          class="col-4 text-center agendar-day-btn"
-          :class="{ 'agendar-day-btn--active': activeDay?.date === day.date }"
-          @click="selectDay(day.date)"
-        >
-          <!-- :outline="chosenSlot?.date !== slot.date" -->
+    <div v-else-if="step === 'slot'" class="mk-booking__step">
+      <p v-if="loadingSlots" class="mk-booking__hint">Carregando horários…</p>
+      <template v-else-if="activeDay">
+        <div class="mk-booking__days" role="group" aria-label="Dia">
+          <button
+            v-for="day in days"
+            :key="day.date"
+            type="button"
+            class="mk-booking__day"
+            :class="{ 'mk-booking__day--active': activeDay?.date === day.date }"
+            :aria-pressed="activeDay?.date === day.date"
+            data-test="day-option"
+            @click="selectDay(day.date)"
+          >
+            <span>{{ dayLabel(day.date) }}</span>
+            <strong class="mk-num">{{ dayNumber(day.date) }}</strong>
+          </button>
+        </div>
 
-          <span class="block text-caption">{{ dayLabel(day.date) }}</span>
-          <span class="block text-weight-bold">{{ dayNumber(day.date) }}</span>
-        </q-btn>
-      </div>
-
-      <template v-if="activeDay">
-        <div class="row q-col-gutter-sm">
-          <q-btn
+        <div class="mk-booking__slots" role="group" aria-label="Horário">
+          <button
             v-for="slot in activeDay.slots"
             :key="slot.schedule_slot_id"
-            unelevated
-            no-caps
-            color="primary"
-            :outline="chosenSlot?.schedule_slot_id !== slot.schedule_slot_id"
-            class="col-6 text-center"
-            :label="formatTime(slot.start_time)"
+            type="button"
+            class="mk-booking__slot mk-num"
+            :class="{
+              'mk-booking__slot--active':
+                chosenSlot?.schedule_slot_id === slot.schedule_slot_id
+            }"
+            :aria-pressed="
+              chosenSlot?.schedule_slot_id === slot.schedule_slot_id
+            "
+            data-test="slot-option"
             @click="chosenSlot = slot"
-          />
+          >
+            {{ formatTime(slot.start_time) }}
+          </button>
         </div>
-        <p class="agendar-muted text-caption q-mt-md">
+
+        <p v-if="bookError" class="mk-booking__error" role="alert">
+          {{ bookError }}
+        </p>
+        <p class="mk-booking__hint">
           O horário fica reservado até o fim da confirmação.
         </p>
         <q-btn
-          unelevated
-          no-caps
-          class="app-btn-primary full-width q-mt-md"
-          icon="fa-solid fa-arrow-right"
+          color="primary"
+          class="full-width"
+          icon-right="sym_o_arrow_forward"
           label="Continuar"
           :disable="!chosenSlot"
+          data-test="slot-continue"
           @click="advanceFromSlot"
         />
       </template>
-      <p v-else-if="!loadingSlots" class="agendar-muted q-mt-sm">
+      <p v-else class="mk-booking__hint" data-test="no-slots">
         Nenhum horário disponível para este profissional nos próximos 30 dias.
       </p>
     </div>
 
     <!-- Passo: confirmação -->
-    <div v-else-if="step === 'confirm'">
-      <q-card flat bordered class="agendar-summary q-mb-md">
-        <q-card-section class="column q-gutter-sm">
-          <div class="row items-center">
-            <i class="fa-solid fa-user-doctor text-primary q-mr-sm" />
-            <span>{{ chosenProfessionalName }}</span>
-          </div>
-          <div class="row items-center">
-            <i class="fa-solid fa-calendar-days text-primary q-mr-sm" />
-            <span>{{ timeLabel }}</span>
-          </div>
-          <div v-if="chosenService" class="row items-center">
-            <i class="fa-solid fa-syringe text-primary q-mr-sm" />
-            <span>{{ chosenService.name }}</span>
-          </div>
-        </q-card-section>
-      </q-card>
+    <div v-else-if="step === 'confirm'" class="mk-booking__step">
+      <dl class="mk-booking__summary" data-test="booking-summary">
+        <div>
+          <dt><q-icon name="sym_o_stethoscope" size="20px" /></dt>
+          <dd>{{ chosenProfessionalName }}</dd>
+        </div>
+        <div>
+          <dt><q-icon name="sym_o_calendar_month" size="20px" /></dt>
+          <dd>{{ timeLabel }}</dd>
+        </div>
+        <div v-if="chosenService">
+          <dt><q-icon name="sym_o_medical_services" size="20px" /></dt>
+          <dd>{{ chosenService.name }}</dd>
+        </div>
+      </dl>
 
-      <p v-if="bookError" class="text-negative text-caption q-mb-sm">
+      <p v-if="bookError" class="mk-booking__error" role="alert">
         {{ bookError }}
       </p>
 
       <q-btn
-        unelevated
-        no-caps
-        class="app-btn-primary full-width"
-        icon="fa-solid fa-check"
+        color="primary"
+        class="full-width"
+        icon="sym_o_check"
         label="Confirmar agendamento"
         :loading="booking"
+        data-test="book"
         @click="book"
       />
-      <p class="agendar-muted text-caption q-mt-sm">
+      <p class="mk-booking__hint">
         Ao confirmar, você recebe um comprovante e pode cancelar pelo link, se
         precisar.
       </p>
     </div>
 
     <!-- Passo: concluído -->
-    <div v-else-if="step === 'done'" class="text-center">
-      <i
-        class="fa-solid fa-circle-check text-h3 text-primary"
-        style="display: block"
+    <div
+      v-else-if="step === 'done'"
+      class="mk-booking__step mk-booking__result"
+      data-test="booking-done"
+    >
+      <q-icon
+        name="sym_o_check_circle"
+        size="48px"
+        class="mk-booking__result-icon"
       />
-      <h2 class="text-h6 q-mt-sm q-mb-xs">Horário confirmado!</h2>
-      <p class="agendar-muted q-mb-lg">{{ timeLabel }}</p>
+      <h1 class="mk-step-title">Horário confirmado!</h1>
+      <p class="mk-step-lead mk-num">{{ timeLabel }}</p>
 
-      <div class="column q-gutter-sm q-mb-md">
-        <q-btn
-          unelevated
-          no-caps
-          icon="fa-solid fa-file-pdf"
-          label="Baixar convite (PDF)"
-          class="app-btn-primary"
-          @click="downloadPdf"
-        />
-        <q-btn
-          unelevated
-          no-caps
-          icon="fa-solid fa-download"
-          label="Adicionar ao calendário (.ics)"
-          class="app-btn-primary full-width"
-          @click="downloadIcs"
-        />
-      </div>
       <q-btn
-        outline
-        no-caps
+        color="primary"
+        class="full-width"
+        icon="sym_o_picture_as_pdf"
+        label="Baixar convite (PDF)"
+        @click="downloadPdf"
+      />
+      <q-btn
+        class="mk-btn-secondary full-width"
+        icon="sym_o_event"
+        label="Adicionar ao calendário (.ics)"
+        @click="downloadIcs"
+      />
+      <q-btn
+        flat
         color="negative"
-        icon="fa-solid fa-xmark"
+        class="full-width"
+        icon="sym_o_event_busy"
         label="Cancelar agendamento"
         :loading="canceling"
-        class="full-width"
         @click="confirmCancel"
       />
-      <p class="agendar-muted text-caption q-mt-md">
+      <p class="mk-booking__hint">
         Guarde este link para consultar ou cancelar seu horário: você pode
         reabri-lo a qualquer momento.
       </p>
-      <p class="agendar-muted text-caption">{{ tokenHint }}</p>
+      <p class="mk-booking__link">{{ tokenHint }}</p>
     </div>
 
     <!-- Passo: cancelado -->
-    <div v-else-if="step === 'cancelled'" class="text-center">
-      <i
-        class="fa-solid fa-calendar-xmark text-h3 text-grey-5"
-        style="display: block"
-      />
-      <h2 class="text-h6 q-mt-sm q-mb-xs">Agendamento cancelado</h2>
-      <p class="agendar-muted">
+    <div
+      v-else-if="step === 'cancelled'"
+      class="mk-booking__step mk-booking__result"
+      data-test="booking-cancelled"
+    >
+      <q-icon name="sym_o_event_busy" size="48px" class="text-muted" />
+      <h1 class="mk-step-title">Agendamento cancelado</h1>
+      <p class="mk-step-lead">
         Seu horário foi liberado. Para um novo agendamento, entre em contato com
         a clínica.
       </p>
     </div>
 
-    <!-- Rodapé -->
-    <div v-if="canGoBack" class="q-mt-lg">
-      <q-btn
-        flat
-        no-caps
-        color="grey-7"
-        icon="fa-solid fa-arrow-left"
-        label="Voltar"
-        @click="goBack"
-      />
-    </div>
+    <button v-if="canGoBack" type="button" class="mk-link" @click="goBack">
+      <q-icon name="sym_o_arrow_back" size="18px" /> Voltar
+    </button>
   </div>
 </template>
 
@@ -316,6 +310,7 @@
 import { computed, ref } from "vue";
 import { Dialog } from "quasar";
 import SchedulingIdentify from "@/components/scheduling/SchedulingIdentify.vue";
+import AvatarInitials from "@/components/ui/AvatarInitials.vue";
 import publicScheduling from "@/services/public-scheduling";
 
 import { formatDate, formatTime, toDateKey } from "@/utils/date";
@@ -698,57 +693,237 @@ function goBack() {
 </script>
 
 <style scoped lang="scss">
-.agendar-muted {
-  color: var(--app-muted);
-  font-size: 0.875rem;
+.mk-booking,
+.mk-booking__step,
+.mk-booking__options,
+.mk-booking__group {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
 }
 
-.agendar-option {
+.mk-booking__options,
+.mk-booking__group {
+  gap: 8px;
+}
+
+.mk-booking__head {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.mk-booking__progress {
+  height: 6px;
+  overflow: hidden;
+  background: var(--mk-sand);
+  border-radius: 999px;
+
+  span {
+    display: block;
+    height: 100%;
+    background: var(--mk-sage);
+    border-radius: inherit;
+    transition: width 0.2s ease;
+  }
+}
+
+.mk-booking__hint {
+  margin: 0;
+  font-size: 13px;
+  color: var(--mk-muted);
+}
+
+.mk-booking__error {
+  margin: 0;
+  padding: 10px 12px;
+  font-size: 14px;
+  color: var(--mk-tile-text);
+  background: #fbf1ee;
+  border-radius: 10px;
+}
+
+.mk-option {
   display: flex;
   align-items: center;
   gap: 12px;
   width: 100%;
-  padding: 12px 14px;
-  border: 1px solid var(--app-border);
-  border-radius: 10px;
-  background: #fff;
+  min-height: 56px;
+  padding: 10px 14px;
+  font: inherit;
   text-align: left;
+  color: var(--mk-graphite);
   cursor: pointer;
+  background: #fff;
+  border: 1px solid var(--mk-line);
+  border-radius: 10px;
   transition:
     border-color 0.15s ease,
-    box-shadow 0.15s ease;
+    background-color 0.15s ease;
 
   &:hover {
-    border-color: var(--app-green);
+    border-color: var(--mk-field);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--mk-sage);
+    outline-offset: 1px;
   }
 
   &--selected {
-    border-color: var(--app-green);
-    box-shadow: 0 0 0 1px var(--app-green) inset;
-  }
-
-  .agendar-option__text {
-    display: flex;
-    flex-direction: column;
-    flex: 1;
+    background: var(--mk-sage-soft);
+    border-color: var(--mk-sage);
   }
 }
 
-.agendar-day-btn {
-  border-radius: 8px;
+.mk-option__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
 
-  &--active {
-    background: var(--app-green);
-    color: #fff;
+  strong {
+    font-weight: 600;
+    color: var(--mk-ink);
+  }
+
+  span {
+    font-size: 13px;
+    color: var(--mk-muted);
   }
 }
 
-.agendar-summary {
+.mk-option__aside {
+  flex: none;
+  font-size: 13px;
+  color: var(--mk-muted);
+}
+
+.mk-booking__days {
+  display: flex;
+  gap: 8px;
+  padding-bottom: 4px;
+  overflow-x: auto;
+}
+
+.mk-booking__day {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 64px;
+  min-height: 60px;
+  padding: 6px 10px;
+  font: inherit;
+  color: var(--mk-graphite);
+  cursor: pointer;
+  background: #fff;
+  border: 1px solid var(--mk-line);
   border-radius: 10px;
 
-  i {
-    width: 22px;
-    text-align: center;
+  span {
+    font-size: 12px;
+    text-transform: capitalize;
   }
+
+  strong {
+    font-size: 18px;
+    color: var(--mk-ink);
+  }
+
+  &--active {
+    color: #fff;
+    background: var(--mk-sage);
+    border-color: var(--mk-sage);
+
+    strong {
+      color: #fff;
+    }
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--mk-sage);
+    outline-offset: 1px;
+  }
+}
+
+.mk-booking__slots {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  gap: 8px;
+}
+
+.mk-booking__slot {
+  min-height: 44px;
+  font: inherit;
+  font-weight: 600;
+  color: var(--mk-sage);
+  cursor: pointer;
+  background: #fff;
+  border: 1px solid var(--mk-field);
+  border-radius: 10px;
+
+  &:hover {
+    background: var(--mk-sage-soft);
+  }
+
+  &--active {
+    color: #fff;
+    background: var(--mk-sage);
+    border-color: var(--mk-sage);
+
+    &:hover {
+      background: var(--mk-sage);
+    }
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--mk-sage);
+    outline-offset: 1px;
+  }
+}
+
+.mk-booking__summary {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 16px;
+  background: var(--mk-sand);
+  border-radius: 14px;
+
+  div {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  dt {
+    display: flex;
+    color: var(--mk-sage);
+  }
+
+  dd {
+    margin: 0;
+    color: var(--mk-ink);
+  }
+}
+
+.mk-booking__result {
+  align-items: center;
+  text-align: center;
+}
+
+.mk-booking__result-icon {
+  color: var(--mk-sage);
+}
+
+.mk-booking__link {
+  margin: 0;
+  font-size: 12px;
+  color: var(--mk-muted);
+  word-break: break-all;
 }
 </style>

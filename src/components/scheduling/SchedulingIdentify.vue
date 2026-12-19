@@ -1,35 +1,32 @@
 <template>
-  <div>
-    <div v-if="mode === 'welcome'">
-      <div class="row items-center q-gutter-sm q-mb-md">
-        <div class="agendar-avatar">
-          <i class="fa-solid fa-user text-white" />
-        </div>
+  <div class="mk-identify">
+    <div v-if="mode === 'welcome'" class="mk-identify__welcome">
+      <h1 class="mk-step-title">Que bom te ver de novo</h1>
+      <div class="mk-identify__patient" data-test="welcome-patient">
+        <AvatarInitials :name="maskedName" :size="44" variant="sage" />
         <div>
-          <p class="text-weight-bold q-mb-none">{{ maskedName }}</p>
-          <p class="agendar-muted text-caption q-mb-none"
-            >Bem-vindo(a) de volta!</p
-          >
+          <strong>{{ maskedName }}</strong>
+          <span>CPF identificado</span>
         </div>
-        <q-btn
-          unelevated
-          no-caps
-          class="app-btn-primary full-width"
-          icon="fa-solid fa-arrow-right"
-          label="Continuar"
-          @click="proceed"
-        />
-        <button type="button" class="agendar-link q-mt-sm" @click="reset">
-          Usar outro CPF
-        </button>
       </div>
+      <q-btn
+        color="primary"
+        class="full-width"
+        icon-right="sym_o_arrow_forward"
+        label="Continuar"
+        data-test="welcome-continue"
+        @click="proceed"
+      />
+      <button type="button" class="mk-link" @click="reset">
+        Usar outro CPF
+      </button>
     </div>
 
     <template v-else>
-      <h1 class="text-h6 q-mb-xs">{{
+      <h1 class="mk-step-title">{{
         mode === "register" ? "Faça seu pré-cadastro" : "Identifique-se"
       }}</h1>
-      <p class="agendar-muted q-mb-lg">
+      <p class="mk-step-lead">
         {{
           mode === "register"
             ? "Preencha seus dados para agendar seu horário."
@@ -39,69 +36,90 @@
 
       <q-form
         v-if="mode === 'cpf'"
-        class="column q-gutter-md"
+        class="mk-identify__form"
         @submit.prevent="onIdentify"
       >
-        <q-input
-          v-model="cpf"
-          label="CPF"
-          hint="Apenas números"
-          :maxlength="14"
-          autocomplete="off"
-          :error="!!cpfError"
-          :error-message="cpfError"
-          @update:model-value="cpf = formatDocument(cpf)"
-        />
+        <FormField label="CPF" for="identify-cpf" hint="Apenas números">
+          <q-input
+            id="identify-cpf"
+            v-model="cpf"
+            outlined
+            inputmode="numeric"
+            placeholder="000.000.000-00"
+            class="mk-num"
+            :maxlength="14"
+            autocomplete="off"
+            :error="cpfError ? true : undefined"
+            :error-message="cpfError"
+            data-test="identify-cpf"
+            @update:model-value="cpf = formatDocument(cpf)"
+          />
+        </FormField>
         <q-btn
-          unelevated
-          no-caps
+          color="primary"
           type="submit"
-          class="app-btn-primary full-width"
-          icon="fa-solid fa-arrow-right"
+          class="full-width"
+          icon-right="sym_o_arrow_forward"
           label="Continuar"
           :loading="identifying"
+          data-test="identify-submit"
         />
       </q-form>
 
-      <q-form v-else class="column q-gutter-sm" @submit.prevent="onRegister">
-        <q-input
-          v-model="form.name"
-          label="Nome completo"
-          :error="!!errors.name"
-          :error-message="errors.name"
-        />
-        <q-input
-          v-model="form.birth_date"
-          label="Data de nascimento"
-          type="date"
-          :error="!!errors.birth_date"
-          :error-message="errors.birth_date"
-        />
-        <q-input
-          v-model="form.phone"
-          label="Telefone / WhatsApp"
-          :error="!!errors.phone"
-          :error-message="errors.phone"
-        />
-        <q-input
-          v-model="form.email"
-          label="E-mail"
-          type="email"
-          :error="!!errors.email"
-          :error-message="errors.email"
-        />
+      <q-form v-else class="mk-identify__form" @submit.prevent="onRegister">
+        <FormField label="Nome completo" required for="register-name">
+          <q-input
+            id="register-name"
+            v-model="form.name"
+            outlined
+            autocomplete="name"
+            :error="errors.name ? true : undefined"
+            :error-message="errors.name"
+          />
+        </FormField>
+        <FormField label="Data de nascimento" required for="register-birth">
+          <q-input
+            id="register-birth"
+            v-model="form.birth_date"
+            type="date"
+            outlined
+            :error="errors.birth_date ? true : undefined"
+            :error-message="errors.birth_date"
+          />
+        </FormField>
+        <FormField label="Telefone / WhatsApp" required for="register-phone">
+          <q-input
+            id="register-phone"
+            v-model="form.phone"
+            outlined
+            inputmode="tel"
+            autocomplete="tel"
+            placeholder="(11) 99999-9999"
+            :error="errors.phone ? true : undefined"
+            :error-message="errors.phone"
+          />
+        </FormField>
+        <FormField label="E-mail" required for="register-email">
+          <q-input
+            id="register-email"
+            v-model="form.email"
+            type="email"
+            outlined
+            autocomplete="email"
+            :error="errors.email ? true : undefined"
+            :error-message="errors.email"
+          />
+        </FormField>
         <q-btn
-          unelevated
-          no-caps
+          color="primary"
           type="submit"
-          class="app-btn-primary q-mt-sm full-width"
-          icon="fa-solid fa-arrow-right"
+          class="full-width"
+          icon-right="sym_o_arrow_forward"
           label="Criar e continuar"
           :loading="registering"
+          data-test="register-submit"
         />
-        <button type="button" class="agendar-link" @click="reset"
-          >Voltar</button
-        >
+        <button type="button" class="mk-link" @click="reset">Voltar</button>
       </q-form>
     </template>
   </div>
@@ -109,6 +127,8 @@
 
 <script setup lang="ts">
 import { computed, reactive, ref } from "vue";
+import AvatarInitials from "@/components/ui/AvatarInitials.vue";
+import FormField from "@/components/ui/FormField.vue";
 import publicScheduling from "@/services/public-scheduling";
 import toasty from "@/utils/toast";
 import { formatDocument, validateDocument } from "@/utils/validators";
@@ -220,32 +240,34 @@ async function onRegister() {
 </script>
 
 <style scoped lang="scss">
-.agendar-muted {
-  color: var(--app-muted);
-  font-size: 0.875rem;
+.mk-identify,
+.mk-identify__welcome,
+.mk-identify__form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
 }
 
-.agendar-avatar {
+.mk-identify__patient {
   display: flex;
   align-items: center;
-  justify-content: center;
-  width: 44px;
-  height: 44px;
-  background: var(--app-green);
-  border-radius: 9999px;
-}
+  gap: 12px;
+  padding: 14px;
+  background: var(--mk-sand);
+  border-radius: 14px;
 
-.agendar-link {
-  padding: 0;
-  border: none;
-  background: none;
-  color: var(--app-green);
-  font-size: 0.875rem;
-  font-weight: 600;
-  cursor: pointer;
+  div {
+    display: flex;
+    flex-direction: column;
+  }
 
-  &:hover {
-    text-decoration: underline;
+  strong {
+    color: var(--mk-ink);
+  }
+
+  span {
+    font-size: 13px;
+    color: var(--mk-muted);
   }
 }
 </style>

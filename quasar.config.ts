@@ -26,8 +26,7 @@ export default defineConfig((/* ctx */) => {
       // 'roboto-font-latin-ext', // this or either 'roboto-font', NEVER both!
 
       "material-icons", // usado internamente por componentes do Quasar (setas, check)
-      "material-symbols-outlined", // ícones de linha do redesign (prefixo "sym_o_")
-      "fontawesome-v7" // ícones legados (fa-solid/fa-regular) — remover ao fim do redesign
+      "material-symbols-outlined" // ícones de linha do redesign (prefixo "sym_o_")
     ],
 
     // https://v2.quasar.dev/quasar-cli-vite/quasar-config-file#build

@@ -10,7 +10,7 @@
       round
       dense
       size="sm"
-      icon="fa-regular fa-pen-to-square"
+      icon="sym_o_edit"
       class="mk-row-action"
       :title="editLabel"
       :aria-label="itemLabel(editLabel)"
@@ -23,7 +23,7 @@
       round
       dense
       size="sm"
-      icon="fa-regular fa-trash-can"
+      icon="sym_o_delete"
       class="mk-row-action mk-row-action--danger"
       :title="removeLabel"
       :aria-label="itemLabel(removeLabel)"

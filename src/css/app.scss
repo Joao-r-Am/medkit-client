@@ -39,16 +39,6 @@
 
   --mk-font-sans: "Plus Jakarta Sans Variable", system-ui, sans-serif;
   --mk-font-serif: "Fraunces Variable", Georgia, serif;
-
-  // Aliases da paleta anterior — telas ainda não migradas continuam usando
-  // estes nomes. Remover na fase de limpeza do redesign.
-  --app-dark: var(--mk-ink);
-  --app-green: var(--mk-sage);
-  --app-brown: var(--mk-tile-text);
-  --app-muted: var(--mk-muted);
-  --app-soft: var(--mk-sand);
-  --app-border: var(--mk-line);
-  --app-warm: var(--mk-amber);
 }
 
 body {
@@ -286,66 +276,6 @@ body {
   box-shadow: var(--mk-shadow-float);
 }
 
-// Modais ($q.dialog) — visual preservado do ModalShell original
-.app-modal {
-  width: 100%;
-  max-width: 640px;
-  overflow: hidden;
-  border-radius: 16px;
-  box-shadow: 0 25px 60px rgba(42, 26, 26, 0.25);
-
-  &--wide {
-    max-width: 820px;
-  }
-}
-
-.app-modal__accent {
-  height: 6px;
-  background: var(--app-green);
-}
-
-.app-modal__header {
-  padding: 14px 24px;
-  border-bottom: 1px solid rgba(42, 26, 26, 0.08);
-  background: rgba(251, 246, 234, 0.6);
-}
-
-.app-modal__title {
-  font-size: 1rem;
-  font-weight: 700;
-  color: var(--app-dark);
-  letter-spacing: -0.01em;
-}
-
-.app-modal__body {
-  max-height: 70vh;
-  padding: 16px 24px;
-}
-
-.app-modal__footer {
-  padding: 12px 24px 14px;
-  border-top: 1px solid var(--app-border);
-  background: rgba(255, 255, 255, 0.7);
-}
-
-.bg-grey {
-  background-color: #616161;
-}
-
-// Botão primário da identidade visual
-.app-btn-primary {
-  background: var(--app-green);
-  color: #fff;
-
-  &:hover {
-    background: var(--app-dark);
-  }
-
-  &:before {
-    box-shadow: none !important;
-  }
-}
-
 // ============================================================
 // Barra de progresso global (AppProgressBar.vue) — mesmo estilo
 // do topo do YouTube. Fica acima do QHeader e do QDialog para
@@ -371,43 +301,6 @@ body {
   }
 }
 
-// Cabeçalho padrão das páginas internas
-// Coluna de conteúdo das páginas. O `width: 100%` é obrigatório: dentro do
-// `q-page` (flex column) o `margin: 0 auto` cancela o `align-items: stretch`
-// e, sem largura definida, a coluna encolheria até o conteúdo.
-// As páginas usam a largura toda da área de conteúdo (sem teto).
-.app-page-content {
-  width: 100%;
-  margin: 0 auto;
-
-  // Mantida por compatibilidade: hoje toda página já é larga
-  &--wide {
-    max-width: none;
-  }
-
-  // O Quasar define `.flex > .col { width: auto }` (especificidade 0,2,0), que
-  // sobrepõe uma regra de classe única e faria a coluna encolher até o
-  // conteúdo. O seletor composto com `.col` tem a mesma especificidade e vem
-  // depois no bundle, então passa a valer.
-  &.col {
-    width: 100%;
-  }
-}
-
-.app-page-content__title {
-  margin: 0;
-  font-size: clamp(0.5rem, 3vw, 1.3rem);
-  font-weight: 700;
-  letter-spacing: -0.025em;
-  color: #111827;
-}
-
-.app-page-content__subtitle {
-  margin: 4px 0 0;
-  font-size: 0.875rem;
-  color: #6b7280;
-}
-
 // ============================================================
 // Tabelas
 // ============================================================
@@ -417,19 +310,6 @@ body {
 // `width: auto` com especificidade 0,2,0, por isso o seletor composto.
 .app-table-frame,
 .app-table-frame.col {
-  width: 100%;
-}
-
-// ============================================================
-// Página de Agendamentos (appointments.vue) — menu ⋮ do mobile.
-// Global porque o QMenu renderiza em portal (fora do scope do componente).
-// ============================================================
-.q-menu.app-appointments-menu {
-  min-width: min(92vw, 360px);
-  border-radius: 12px;
-}
-
-.w-100 {
   width: 100%;
 }
 
@@ -470,4 +350,43 @@ body {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+// Passos de fluxos em cartão (agendamento público, aceite de convite).
+.mk-step-title {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--mk-ink);
+}
+
+.mk-step-lead {
+  margin: -6px 0 0;
+  font-size: 14px;
+  color: var(--mk-graphite);
+}
+
+// Ação secundária em texto (Voltar, Usar outro CPF), com alvo de 44px.
+.mk-link {
+  align-self: center;
+  min-height: 44px;
+  padding: 0 8px;
+  border: 0;
+  background: none;
+  color: var(--mk-sage);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+
+  &:hover {
+    text-decoration: underline;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--mk-sage);
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
 }
