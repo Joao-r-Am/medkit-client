@@ -68,19 +68,15 @@ vi.mock("@/components/tables/AppointmentsTable.vue", () => ({
       '<ul data-test="table"><li v-for="a in appointments" :key="a.id" class="table-row">{{ a.patient?.name }}</li></ul>'
   }
 }));
-vi.mock("@/components/calendar/AppointmentCalendar.vue", () => ({
+vi.mock("@/components/calendar/AgendaCalendar.vue", () => ({
+  parseCalendarView: (value: unknown) =>
+    ["mes", "semana", "dia", "lista"].includes(String(value)) ? value : null,
   default: {
-    name: "AppointmentCalendar",
-    props: ["appointments", "slots", "professionals", "canWrite"],
-    emits: ["monthChange"],
-    template: '<div data-test="calendar" />'
-  }
-}));
-vi.mock("@/components/weekly/WeeklyAgenda.vue", () => ({
-  default: {
-    name: "WeeklyAgenda",
-    props: ["appointments", "professionals", "canWrite", "selectedIds"],
-    template: '<div data-test="week" />'
+    name: "AgendaCalendar",
+    props: ["appointments", "slots", "canWrite", "initialView"],
+    emits: ["rangeChange", "viewChange", "create", "createFromSlot", "edit"],
+    template:
+      '<div data-test="calendar" :data-initial-view="String(initialView)" />'
   }
 }));
 vi.mock("@/components/filters/FilterDoctor.vue", () => ({
@@ -204,44 +200,71 @@ describe("pages/appointments", () => {
     expect(rows(wrapper)).toHaveLength(3);
   });
 
-  it("a vista vem da URL e trocar de vista atualiza a URL", async () => {
-    mocks.query = { view: "semana" };
+  it("só há Tabela e Calendário; trocar de vista atualiza a URL", async () => {
     const wrapper = await mountPage();
 
-    expect(wrapper.find('[data-test="week"]').exists()).toBe(true);
     expect(
-      wrapper.find('[data-view="semana"]').attributes("aria-pressed")
-    ).toBe("true");
+      wrapper.findAll('[data-test="agenda-view"] button').map(b => b.text())
+    ).toEqual(["Tabela", "Calendário"]);
 
     await wrapper.find('[data-view="calendario"]').trigger("click");
     expect(mocks.routerReplace).toHaveBeenCalledWith({
-      query: { view: "calendario" }
+      query: { view: "calendario", cal: undefined }
     });
     expect(wrapper.find('[data-test="calendar"]').exists()).toBe(true);
 
     await wrapper.find('[data-view="tabela"]').trigger("click");
     expect(mocks.routerReplace).toHaveBeenLastCalledWith({
-      query: { view: undefined }
+      query: { view: undefined, cal: undefined }
     });
   });
 
-  it("o calendário carrega o mês que ele mostra", async () => {
+  it("a visão do calendário vem da URL e volta para ela", async () => {
+    mocks.query = { view: "calendario", cal: "mes" };
+    const wrapper = await mountPage();
+    const calendar = wrapper.find('[data-test="calendar"]');
+
+    expect(calendar.attributes("data-initial-view")).toBe("mes");
+
+    wrapper
+      .findComponent({ name: "AgendaCalendar" })
+      .vm.$emit("viewChange", "dia");
+    expect(mocks.routerReplace).toHaveBeenLastCalledWith({
+      query: { view: "calendario", cal: "dia" }
+    });
+  });
+
+  it("link antigo ?view=semana abre o calendário na visão Semana", async () => {
+    mocks.query = { view: "semana" };
+    const wrapper = await mountPage();
+
+    expect(
+      wrapper.find('[data-view="calendario"]').attributes("aria-pressed")
+    ).toBe("true");
+    expect(
+      wrapper.find('[data-test="calendar"]').attributes("data-initial-view")
+    ).toBe("semana");
+  });
+
+  it("o calendário carrega o período que ele mostra, sem a frase-resumo", async () => {
     mocks.query = { view: "calendario" };
     const wrapper = await mountPage();
-    const month = {
-      from: new Date(2026, 11, 1),
-      to: new Date(2026, 11, 31, 23, 59, 59, 999)
+    const week = {
+      from: new Date(2026, 11, 14),
+      to: new Date(2026, 11, 20, 23, 59, 59, 999)
     };
 
     wrapper
-      .findComponent({ name: "AppointmentCalendar" })
-      .vm.$emit("monthChange", month);
+      .findComponent({ name: "AgendaCalendar" })
+      .vm.$emit("rangeChange", week);
     await flushPromises();
 
     expect(mocks.loadAgenda).toHaveBeenLastCalledWith({
       professionalIds: [],
-      ...month
+      ...week
     });
+    // o período já aparece no cabeçalho do calendário
+    expect(wrapper.find('[data-test="agenda-summary"]').exists()).toBe(false);
   });
 
   it("sem permissão de escrita, sem os botões de criar e convidar", async () => {

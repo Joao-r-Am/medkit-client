@@ -1,5 +1,6 @@
 <template>
-  <AppLayout title="Agendamentos" :fit="view !== 'tabela'">
+  <!-- No desktop o calendário ocupa a janela; no celular a página rola -->
+  <AppLayout title="Agendamentos" :fit="view !== 'tabela' && !compact">
     <div class="mk-agenda">
       <PageHeader title="Agendamentos" :subtitle="subtitle">
         <template #actions>
@@ -7,7 +8,7 @@
             v-if="can('scheduling_invites.write')"
             class="mk-btn-secondary"
             icon="sym_o_link"
-            label="Enviar convite"
+            :label="compact ? 'Convite' : 'Enviar convite'"
             data-test="agenda-invite"
             @click="openInviteModal"
           />
@@ -15,7 +16,7 @@
             v-if="canWrite"
             color="primary"
             icon="sym_o_add"
-            label="Novo agendamento"
+            :label="compact ? 'Agendar' : 'Novo agendamento'"
             data-test="agenda-new"
             @click="createAppointment"
           />
@@ -73,11 +74,11 @@
       </ListToolbar>
 
       <p
-        v-if="view === 'tabela' && !loading.tabela && !hasError"
+        v-if="summary && !loading[view] && !hasError"
         class="mk-agenda__summary"
         data-test="agenda-summary"
       >
-        {{ tableSummary }}
+        {{ summary }}
       </p>
 
       <p
@@ -110,32 +111,21 @@
         />
 
         <!--
-          Calendário e Semana só montam na primeira visita (v-if) e depois
-          ficam vivos (v-show): guardam o mês/semana em que o usuário está.
+          O calendário só monta na primeira visita (v-if) e depois fica vivo
+          (v-show): guarda o período e a visão em que o usuário está.
         -->
-        <AppointmentCalendar
+        <AgendaCalendar
           v-if="visited.calendario"
           v-show="view === 'calendario'"
           :appointments="calendarRows"
           :slots="calendarSlots"
-          :professionals="professionals"
           :can-write="canWrite"
+          :initial-view="calendarView"
           @edit="editAppointment"
-          @remove="deleteAppointment"
-          @create-for-date="createForDate"
+          @create="createAt"
           @create-from-slot="createFromSlot"
-          @month-change="onMonthChange"
-        />
-
-        <WeeklyAgenda
-          v-if="visited.semana"
-          v-show="view === 'semana'"
-          :appointments="weekRows"
-          :can-write="canWrite"
-          @edit="editAppointment"
-          @remove="deleteAppointment"
-          @create="createForWeekDay"
-          @week-change="onWeekChange"
+          @range-change="onRangeChange"
+          @view-change="onCalendarViewChange"
         />
       </div>
     </div>
@@ -200,11 +190,15 @@ import { computed, onMounted, onUnmounted, reactive, ref, watch } from "vue";
 import { useQuasar } from "quasar";
 import { useRoute, useRouter } from "vue-router";
 import AppLayout from "@/components/layout/AppLayout.vue";
-import AppointmentCalendar, {
-  type CalendarAppointment,
-  type CalendarProfessional,
-  type CalendarSlot
-} from "@/components/calendar/AppointmentCalendar.vue";
+import AgendaCalendar, {
+  parseCalendarView,
+  type CalendarViewKey
+} from "@/components/calendar/AgendaCalendar.vue";
+import type {
+  CalendarAppointment,
+  CalendarProfessional,
+  CalendarSlot
+} from "@/components/calendar/calendar.types";
 import FilterDateRange from "@/components/filters/FilterDateRange.vue";
 import FilterDoctor from "@/components/filters/FilterDoctor.vue";
 import ModalAppointmentEdit from "@/components/modals/ModalAppointmentEdit.vue";
@@ -212,7 +206,6 @@ import ModalInviteCreate from "@/components/modals/ModalInviteCreate.vue";
 import AppointmentsTable from "@/components/tables/AppointmentsTable.vue";
 import ListToolbar, { type ToolbarChip } from "@/components/ui/ListToolbar.vue";
 import PageHeader from "@/components/ui/PageHeader.vue";
-import WeeklyAgenda from "@/components/weekly/WeeklyAgenda.vue";
 import { useCompact } from "@/composables/useCompact";
 import { useSession } from "@/composables/useSession";
 import services from "@/services";
@@ -228,19 +221,18 @@ import {
   type AgendaQuery
 } from "@/services/queries";
 import { confirmDelete } from "@/utils/confirm";
-import { toDateKey, type WeekRange } from "@/utils/date";
+import { toDateKey } from "@/utils/date";
 import { plural } from "@/utils/format";
 import toasty from "@/utils/toast";
 
 defineOptions({ name: "AppointmentsPage" });
 
-type View = "tabela" | "calendario" | "semana";
+type View = "tabela" | "calendario";
 type Range = { from: Date; to: Date };
 
 const VIEW_OPTIONS: { label: string; value: View }[] = [
   { label: "Tabela", value: "tabela" },
-  { label: "Calendário", value: "calendario" },
-  { label: "Semana", value: "semana" }
+  { label: "Calendário", value: "calendario" }
 ];
 
 const STATUS_CHIPS: ToolbarChip[] = [
@@ -260,18 +252,23 @@ const { can } = useSession();
 const canWrite = computed(() => can("appointments.write"));
 
 // ------------------------------------------------------------------
-// Vista (na URL: `?view=calendario`)
+// Vista (na URL: `?view=calendario&cal=semana`). Links antigos com
+// `?view=semana` abrem o calendário na visão Semana.
 // ------------------------------------------------------------------
 
 function parseView(value: unknown): View {
-  return value === "calendario" || value === "semana" ? value : "tabela";
+  return value === "calendario" || value === "semana" ? "calendario" : "tabela";
 }
 
 const view = ref<View>(parseView(route.query?.view));
+const calendarView = ref<CalendarViewKey | null>(
+  route.query?.view === "semana"
+    ? "semana"
+    : parseCalendarView(route.query?.cal)
+);
 const visited = reactive<Record<View, boolean>>({
   tabela: true,
-  calendario: view.value === "calendario",
-  semana: view.value === "semana"
+  calendario: view.value === "calendario"
 });
 
 function setView(next: View) {
@@ -279,7 +276,19 @@ function setView(next: View) {
   view.value = next;
   visited[next] = true;
   void router.replace({
-    query: { ...route.query, view: next === "tabela" ? undefined : next }
+    query: {
+      ...route.query,
+      view: next === "tabela" ? undefined : next,
+      cal: next === "tabela" ? undefined : (calendarView.value ?? undefined)
+    }
+  });
+}
+
+function onCalendarViewChange(next: CalendarViewKey) {
+  calendarView.value = next;
+  if (view.value !== "calendario" || route.query?.cal === next) return;
+  void router.replace({
+    query: { ...route.query, view: "calendario", cal: next }
   });
 }
 
@@ -367,23 +376,20 @@ const professionals = ref<CalendarProfessional[]>([]);
 const slots = ref<CalendarSlot[]>([]);
 const results = reactive<Record<View, CalendarAppointment[]>>({
   tabela: [],
-  calendario: [],
-  semana: []
+  calendario: []
 });
 const truncatedBy = reactive<Record<View, boolean>>({
   tabela: false,
-  calendario: false,
-  semana: false
+  calendario: false
 });
 const loading = reactive<Record<View, boolean>>({
   tabela: true,
-  calendario: true,
-  semana: true
+  calendario: true
 });
 const hasError = ref(false);
 
-const monthRange = ref<Range | null>(null);
-const weekRange = ref<WeekRange | null>(null);
+/** Período visível no calendário (mês, semana, dia ou lista). */
+const calendarRange = ref<Range | null>(null);
 
 const tableRange = computed<Range>(() => {
   const { from, to } = dateRange.value;
@@ -393,12 +399,7 @@ const tableRange = computed<Range>(() => {
 });
 
 function queryFor(target: View): AgendaQuery | null {
-  const range =
-    target === "tabela"
-      ? tableRange.value
-      : target === "calendario"
-        ? monthRange.value
-        : weekRange.value;
+  const range = target === "tabela" ? tableRange.value : calendarRange.value;
   if (!range) return null;
   return { professionalIds: professionalIds.value, ...range };
 }
@@ -406,8 +407,7 @@ function queryFor(target: View): AgendaQuery | null {
 // Ordem de chegada: descarta a resposta de um filtro/período já trocado.
 const requestSeq: Record<View, number> = {
   tabela: 0,
-  calendario: 0,
-  semana: 0
+  calendario: 0
 };
 
 async function fetchView(target: View) {
@@ -447,7 +447,7 @@ async function loadSupportData() {
 
 function fetchVisited() {
   hasError.value = false;
-  for (const target of ["tabela", "calendario", "semana"] as View[]) {
+  for (const target of ["tabela", "calendario"] as View[]) {
     if (visited[target]) void fetchView(target);
   }
 }
@@ -457,14 +457,9 @@ function reload() {
   fetchVisited();
 }
 
-function onMonthChange(range: Range) {
-  monthRange.value = range;
+function onRangeChange(range: Range) {
+  calendarRange.value = range;
   void fetchView("calendario");
-}
-
-function onWeekChange(range: WeekRange) {
-  weekRange.value = range;
-  void fetchView("semana");
 }
 
 watch(professionalIds, fetchVisited, { deep: true });
@@ -478,7 +473,6 @@ watch(
 
 const tableRows = computed(() => applyLocalFilters(results.tabela));
 const calendarRows = computed(() => applyLocalFilters(results.calendario));
-const weekRows = computed(() => applyLocalFilters(results.semana));
 
 const calendarSlots = computed(() =>
   professionalIds.value.length === 0
@@ -511,17 +505,20 @@ function rangeText({ from, to }: Range): string {
   return `entre ${start} e ${end}${year}`;
 }
 
-const tableSummary = computed(
-  () =>
-    `${plural(tableRows.value.length, "agendamento", "agendamentos")} ${rangeText(tableRange.value)}`
-);
+/**
+ * "12 agendamentos entre 14 e 20 de dezembro", só na Tabela: no calendário o
+ * período já está no cabeçalho dele, logo abaixo da busca.
+ */
+const summary = computed(() => {
+  const range = tableRange.value;
+  if (view.value !== "tabela" || !range) return "";
+  return `${plural(tableRows.value.length, "agendamento", "agendamentos")} ${rangeText(range)}`;
+});
 
 const subtitle = computed(() =>
   view.value === "tabela"
     ? "Todos os atendimentos da clínica, com filtros por profissional, período e status."
-    : view.value === "calendario"
-      ? "O mês inteiro de relance. Escolha um dia para ver a agenda dele."
-      : "A semana por horário. Clique num espaço vazio para agendar."
+    : "Mês, semana, dia ou lista. Clique num horário vazio para agendar."
 );
 
 // ------------------------------------------------------------------
@@ -556,22 +553,8 @@ function openInviteModal() {
   }).onOk(() => invalidate("schedulingInvites"));
 }
 
-function createForDate(date: Date) {
-  openAppointmentModal({
-    title: "Novo agendamento",
-    prefill: { date: date.toISOString() }
-  });
-}
-
-function createForWeekDay(data: {
-  date: Date;
-  hour?: number;
-  minute?: number;
-}) {
-  const date = new Date(data.date);
-  if (data.hour !== undefined) {
-    date.setHours(data.hour, data.minute ?? 0, 0, 0);
-  }
+/** Horário vazio clicado no calendário: 30 min a partir dele. */
+function createAt(date: Date) {
   const end = new Date(date.getTime() + 30 * 60000);
   openAppointmentModal({
     title: "Novo agendamento",
@@ -631,7 +614,6 @@ function resetForClinic() {
   clearFilters();
   results.tabela = [];
   results.calendario = [];
-  results.semana = [];
   professionals.value = [];
   slots.value = [];
   fetchVisited();

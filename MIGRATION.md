@@ -155,7 +155,7 @@ Migração estrutural **concluída** (todas as fases 0–7 ✅). Depois dela vei
 
 # Redesign (branch `feat/redesign`)
 
-Fonte: o canvas "MedKit — Redesign do sistema" (claude.ai). Algumas notas da migração acima ficaram históricas: a barra inferior voltou no celular, o breakpoint agora é 900px e as classes `.app-*` saíram.
+Fonte: o canvas "MedKit — Redesign do sistema" (claude.ai). Algumas notas da migração acima ficaram históricas: o breakpoint agora é 900px e as classes `.app-*` saíram.
 
 ## Fases
 
@@ -170,6 +170,7 @@ Fonte: o canvas "MedKit — Redesign do sistema" (claude.ai). Algumas notas da m
 | 6    | Cadastros: pacientes, profissionais, procedimentos e exames                                       |
 | 7    | Equipe: lista única de membros e convites                                                         |
 | 8    | Agendamento público e aceite de convite no `AuthShell`; limpeza; tipagem                          |
+| 9    | Celular: menu lateral sobreposto no lugar da barra inferior; calendário com FullCalendar          |
 
 ## Peças reaproveitáveis
 
@@ -177,6 +178,15 @@ Fonte: o canvas "MedKit — Redesign do sistema" (claude.ai). Algumas notas da m
 - **`components/auth/AuthShell.vue`:** moldura das telas fora do app (login, criar conta, agendamento público, aceite de convite).
 - **Composables:** `useCompact` (abaixo de 900px), `useSheetDialog`, `useSession`, `useRegistryList` (listas de cadastro com recarga na troca de clínica).
 - **`services/queries.ts`:** loaders com cache por chave; `invalidate("prefixo")` recarrega o que depende daquilo.
+
+## Calendário (FullCalendar v7)
+
+- A aba **Calendário** de Agendamentos é o `components/calendar/AgendaCalendar.vue`, sobre o `@fullcalendar/vue3` v7 (MIT; pacote único, plugins em subcaminhos como `@fullcalendar/vue3/timegrid`) com o peer `temporal-polyfill`.
+- **Navegação:** como no Google Agenda, um mês em miniatura (`MiniMonth.vue`) fica ao lado a partir de 1200px, com a semana visível marcada em faixa; abaixo disso, tocar no título do período abre o mesmo mini mês num menu.
+- **Visões:** Mês, Semana, Dia e Lista. No celular a Semana mostra 3 dias, o Mês só pontos e a visão inicial é a Lista. Na URL: `?view=calendario&cal=mes|semana|dia|lista`; o antigo `?view=semana` ainda funciona.
+- **Visual:** tema `breezy` com a paleta trocada pelos tokens em `css/calendar.scss`. O tema usa classes com hash: personalize só pelas variáveis `--fc-breezy-*` e pelas classes passadas nas opções (`mk-cal-*`), nunca por `.fc-*`.
+- **Dados:** a conversão de agendamentos e horários livres para eventos fica em `utils/calendar-events.ts` (testada à parte). Horários livres aparecem como faixa de fundo só nas visões por hora; clicar nela abre o agendamento já ligado ao horário.
+- Arrastar e redimensionar estão desligados (`editable: false`).
 
 ## Convenções
 

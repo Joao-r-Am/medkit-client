@@ -54,10 +54,8 @@ export function getDiffTimeBetweenCurrentDate(
 export type WeekRange = { from: Date; to: Date };
 
 /*
- * Semana corrente (segunda 00:00:00.000 até domingo 23:59:59.999) no mesmo
- * formato emitido pelo WeeklyAgenda. Centralizar aqui evita que a página e o
- * componente calculem ranges levemente diferentes — o guard de race que
- * descarta a resposta obsoleta compara os timestamps e falharia.
+ * Semana corrente (segunda 00:00:00.000 até domingo 23:59:59.999). Usada pela
+ * agenda da semana na Home e pelo período padrão da tabela de agendamentos.
  */
 export function getWeekRange(date: Date = new Date()): WeekRange {
   const from = new Date(date);

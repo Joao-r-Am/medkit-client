@@ -1,0 +1,137 @@
+// Paleta do tema "breezy" do FullCalendar com as cores do redesign.
+// O tema usa classes com hash: a personalização vai só por estas variáveis e
+// pelas classes que AgendaCalendar passa nas opções. Aplicada por `scopeClass`,
+// vale também para o popover "+N mais", que o FullCalendar põe no <body>.
+
+.mk-cal-scope {
+  /* primário (botões, seleção) */
+  --fc-breezy-primary: var(--mk-sage);
+  --fc-breezy-primary-over: var(--mk-sage-dark);
+  --fc-breezy-primary-foreground: #fff;
+
+  --fc-breezy-secondary: var(--fc-breezy-background);
+  --fc-breezy-secondary-over: var(--fc-breezy-faint);
+  --fc-breezy-secondary-border: var(--fc-breezy-strong-border);
+  --fc-breezy-secondary-foreground: var(--fc-breezy-strong-foreground);
+  --fc-breezy-secondary-icon: var(--fc-breezy-faint-foreground);
+  --fc-breezy-secondary-icon-over: var(--fc-breezy-muted-foreground);
+
+  /* conteúdo: eventos sem cor própria, horários livres, hoje e agora */
+  --fc-breezy-event: var(--mk-sage);
+  --fc-breezy-event-contrast: #fff;
+  --fc-breezy-background-event: var(--mk-sage);
+  --fc-breezy-highlight: #3b62461a;
+  --fc-breezy-now: var(--mk-tile);
+
+  --fc-breezy-selected: var(--fc-breezy-strong);
+
+  --fc-breezy-popover: #fff;
+  --fc-breezy-popover-border: var(--mk-line);
+
+  /* fundos neutros (tinta translúcida sobre o branco) */
+  --fc-breezy-background: #fff;
+  --fc-breezy-faint: #221a1505;
+  --fc-breezy-muted: #221a150d;
+  --fc-breezy-strong: #221a151a;
+  --fc-breezy-stronger: #221a1524;
+  --fc-breezy-strongest: #221a152e;
+
+  /* textos */
+  --fc-breezy-foreground: var(--mk-graphite);
+  --fc-breezy-faint-foreground: #8a7867;
+  --fc-breezy-muted-foreground: var(--mk-muted);
+  --fc-breezy-strong-foreground: var(--mk-ink);
+
+  /* bordas */
+  --fc-breezy-border: var(--mk-line);
+  --fc-breezy-muted-border: #f1e9da;
+  --fc-breezy-strong-border: var(--mk-field);
+
+  font-family: var(--mk-font-sans);
+  font-variant-numeric: tabular-nums;
+}
+
+// O tema fixa 16px na raiz; a agenda usa a escala da interface.
+.mk-cal-scope.mk-cal-scope {
+  font-size: 14px;
+}
+
+// Agendamento cancelado: esmaecido e riscado (continua clicável).
+.mk-cal-event--cancelled {
+  opacity: 0.55;
+
+  .mk-cal-event__title {
+    text-decoration: line-through;
+  }
+}
+
+// Conteúdo dos agendamentos (slot eventContent)
+.mk-cal-event {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  line-height: 1.25;
+  font-size: 12px;
+
+  &--inline {
+    flex-direction: row;
+    align-items: center;
+    gap: 6px;
+  }
+}
+
+.mk-cal-event__time {
+  font-weight: 600;
+  white-space: nowrap;
+  opacity: 0.85;
+}
+
+.mk-cal-event__title {
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mk-cal-event__service {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: 0.85;
+}
+
+.mk-cal-event__dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+}
+
+// Na visão em lista o texto fica na cor da página, não na do evento.
+.mk-cal-event--list {
+  font-size: 14px;
+  color: var(--mk-ink);
+
+  .mk-cal-event__service {
+    color: var(--mk-graphite);
+  }
+}
+
+// Horário livre (evento de fundo): sálvia clara com filete e rótulo "Livre".
+// Clicar nele cria o agendamento já ligado ao horário.
+.mk-cal-scope .mk-cal-slot {
+  background-color: var(--mk-sage-soft);
+  box-shadow: inset 3px 0 0 #9fbda6;
+  opacity: 1;
+
+  &::after {
+    content: "Livre";
+    position: absolute;
+    top: 2px;
+    left: 8px;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--mk-sage);
+  }
+}

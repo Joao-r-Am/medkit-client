@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { Component } from "vue";
 import TimeFieldComponent from "@/components/fields/TimeField.vue";
 
-// oxlint não infere as props do defineModel em .vue (ver WeeklyAgenda.spec).
+// oxlint não infere as props do defineModel em .vue.
 const TimeField = TimeFieldComponent as Component;
 
 /** q-input mínimo: expõe valor, regras e erro, e devolve o texto digitado. */

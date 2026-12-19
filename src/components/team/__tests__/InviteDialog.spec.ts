@@ -107,7 +107,7 @@ describe("components/team/InviteDialog", () => {
   it("abre com o e-mail preenchido (convidar de novo)", async () => {
     const { default: InviteDialog } =
       await import("@/components/team/InviteDialog.vue");
-    // oxlint não infere as props do defineModel em .vue (ver WeeklyAgenda.spec).
+    // oxlint não infere as props do defineModel em .vue.
     const wrapper = mount(InviteDialog as Component, {
       props: { modelValue: false, email: "saiu@x.com" },
       global: { stubs }

@@ -1,5 +1,5 @@
-// Tipos compartilhados entre AppointmentCalendar e CalendarDayAgenda.
-// Vivem fora dos componentes para evitar import circular entre eles.
+// Formato da agenda usado pelo calendário (AgendaCalendar), pela tabela de
+// agendamentos e pelas consultas em services/queries.
 
 export type CalendarAppointment = {
   id: string;
@@ -22,10 +22,3 @@ export type CalendarSlot = {
 };
 
 export type CalendarProfessional = { id: string; name?: string };
-
-// Horários livres agrupados por profissional (painel "Agenda do dia")
-export type DayFreeSlotGroup = {
-  id: string;
-  name: string;
-  slots: CalendarSlot[];
-};
