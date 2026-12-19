@@ -1,58 +1,93 @@
 <template>
   <AppLayout title="Pacientes">
-    <div class="app-page-content flex column">
-      <div class="row items-center justify-between q-mb-md q-gutter-y-sm">
-        <div></div>
-        <q-btn
-          v-if="canWrite"
-          unelevated
-          no-caps
-          icon="fa-solid fa-plus"
-          label="Criar Paciente"
-          class="app-btn-primary"
-          data-test="create-patient"
-          @click="createUser()"
-        />
-      </div>
+    <div class="mk-list-page">
+      <PageHeader title="Pacientes" :subtitle="subtitle">
+        <template #actions>
+          <SoonFeature>
+            <q-btn
+              class="mk-btn-secondary"
+              icon="sym_o_download"
+              label="Exportar"
+            />
+          </SoonFeature>
+          <q-btn
+            v-if="canWrite"
+            color="primary"
+            icon="sym_o_add"
+            label="Novo paciente"
+            data-test="create-patient"
+            @click="createPatient"
+          />
+        </template>
+      </PageHeader>
 
-      <div v-if="state.hasError" class="col column items-center justify-center">
-        <i class="fa-solid fa-triangle-exclamation text-h4 text-red-300"></i>
-        <p class="text-caption text-grey-6 q-mt-sm">
-          Erro ao carregar os pacientes. Tente novamente.
-        </p>
-      </div>
+      <ListToolbar
+        v-model:search="search"
+        search-placeholder="Nome, CPF, e-mail ou telefone"
+        :chips="SORT_CHIPS"
+        :chip="sort"
+        chips-label="Ordenar por"
+        :clearable="search !== ''"
+        @update:chip="value => (sort = value as SortKey)"
+        @clear="search = ''"
+      />
+
+      <p v-if="truncated" class="mk-notice" data-test="list-truncated">
+        Muitos pacientes: só os 3.000 mais recentes aparecem. Use a busca para
+        achar os demais.
+      </p>
+
+      <LoadError
+        v-if="hasError"
+        message="Não foi possível carregar os pacientes."
+        @retry="fetch"
+      />
 
       <AppTable
         v-else
         class="app-table-frame"
-        :loading="state.isLoading"
-        :rows="state.patients"
-        :columns="patientColumns"
-        :pagination="{
-          sortBy: null,
-          descending: false,
-          page: 1,
-          rowsPerPage: 50
-        }"
+        :loading="loading"
+        :rows="visible"
+        :columns="columns"
+        :no-data-label="
+          search ? 'Nenhum paciente com essa busca.' : 'Nenhum paciente ainda.'
+        "
       >
-        <template #cell-birthDate="cellProps">
-          {{ formatDate(cellProps.row.birthDate) }}
+        <template #cell-name="cellProps">
+          <IdentityCell
+            :name="String(cellProps.row.name ?? '')"
+            :detail="String(cellProps.row.email ?? '')"
+          />
         </template>
 
-        <template #cell-observations="cellProps">
-          {{
-            cellProps.row.observations && cellProps.row.observations.length > 40
-              ? `${cellProps.row.observations.slice(0, 40)}...`
-              : (cellProps.row.observations ?? "-")
-          }}
+        <template #cell-phone="cellProps">
+          <span class="mk-num">{{
+            formatPhone(cellProps.row.phone) || "—"
+          }}</span>
+        </template>
+
+        <template #cell-document="cellProps">
+          <span class="mk-num">{{
+            cellProps.row.document
+              ? formatDocument(String(cellProps.row.document))
+              : "—"
+          }}</span>
+        </template>
+
+        <template #cell-birth_date="cellProps">
+          <span class="mk-num">{{
+            cellProps.row.birth_date
+              ? formatDateOnly(cellProps.row.birth_date)
+              : "—"
+          }}</span>
         </template>
 
         <template #cell-actions="cellProps">
           <RowActions
-            :can-edit="canWrite"
+            v-if="canWrite"
             :item-name="String(cellProps.row.name ?? '')"
             edit-test="edit-patient"
-            @edit="viewPatient(cellProps.row)"
+            @edit="editPatient(cellProps.row)"
             @remove="deletePatient(cellProps.row)"
           />
         </template>
@@ -62,95 +97,137 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive } from "vue";
+import { computed, ref } from "vue";
 import { useQuasar } from "quasar";
 import type { QTableColumn } from "quasar";
 import AppLayout from "@/components/layout/AppLayout.vue";
 import AppTable from "@/components/tables/AppTable.vue";
 import ModalUserEdit from "@/components/modals/ModalUserEdit.vue";
-import { confirmDelete } from "@/utils/confirm";
-import { formatDate } from "@/utils/date";
-import services from "@/services";
-import { invalidate, isStaleError, loadPatients } from "@/services/queries";
-import { useClinicStore } from "@/stores/clinic";
-import toasty from "@/utils/toast";
+import IdentityCell from "@/components/ui/IdentityCell.vue";
+import ListToolbar, { type ToolbarChip } from "@/components/ui/ListToolbar.vue";
+import LoadError from "@/components/ui/LoadError.vue";
+import PageHeader from "@/components/ui/PageHeader.vue";
 import RowActions from "@/components/ui/RowActions.vue";
+import SoonFeature from "@/components/ui/SoonFeature.vue";
+import {
+  countLabel,
+  removeRegistry,
+  useRegistryList
+} from "@/composables/useRegistryList";
+import services from "@/services";
+import { invalidate, loadPatients, type RegistryRow } from "@/services/queries";
+import { useClinicStore } from "@/stores/clinic";
+import { formatDateOnly, getWeekRange } from "@/utils/date";
+import { formatPhone } from "@/utils/format";
+import { matchesSearch } from "@/utils/text";
+import { formatDocument } from "@/utils/validators";
 
 defineOptions({ name: "PatientsPage" });
+
+type SortKey = "recent" | "name";
+
+const SORT_CHIPS: ToolbarChip[] = [
+  { label: "Mais recentes", value: "recent" },
+  { label: "Nome (A–Z)", value: "name" }
+];
+
+const NOWRAP = {
+  classes: "app-table__nowrap",
+  headerClasses: "app-table__nowrap"
+};
+
+const columns: QTableColumn[] = [
+  { name: "name", label: "Paciente", field: "name", align: "left" },
+  {
+    name: "phone",
+    label: "Telefone",
+    field: "phone",
+    align: "left",
+    ...NOWRAP
+  },
+  {
+    name: "document",
+    label: "CPF",
+    field: "document",
+    align: "left",
+    ...NOWRAP
+  },
+  {
+    name: "birth_date",
+    label: "Nascimento",
+    field: "birth_date",
+    align: "left",
+    ...NOWRAP
+  },
+  { name: "actions", label: "Ações", field: "actions", align: "right" }
+];
 
 const $q = useQuasar();
 const clinicStore = useClinicStore();
 const canWrite = computed(() => clinicStore.can("patients.write"));
 
-const state = reactive({
-  isLoading: true,
-  hasError: false,
-  patients: [] as Record<string, unknown>[]
+const { items, truncated, loading, hasError, fetch } =
+  useRegistryList(loadPatients);
+
+const search = ref("");
+const sort = ref<SortKey>("recent");
+
+const newThisWeek = computed(() => {
+  const { from } = getWeekRange();
+  return items.value.filter(item => {
+    const created = item.created_at ? new Date(String(item.created_at)) : null;
+    return created !== null && created.getTime() >= from.getTime();
+  }).length;
 });
 
-const patientColumns: QTableColumn[] = [
-  { name: "name", label: "Nome", field: "name", align: "left" },
-  { name: "email", label: "Email", field: "email", align: "left" },
-  { name: "document", label: "CPF/CNPJ", field: "document", align: "left" },
-  { name: "phone", label: "Phone", field: "phone", align: "left" },
-  { name: "birthDate", label: "Nascimento", field: "birthDate", align: "left" },
-  { name: "actions", label: "", field: "actions", align: "right" }
-];
+const subtitle = computed(() => {
+  if (loading.value || hasError.value) return "";
+  const total = countLabel(items.value.length, "cadastrado", "cadastrados");
+  if (newThisWeek.value === 0) return total;
+  return `${total} · ${countLabel(newThisWeek.value, "novo", "novos")} nesta semana`;
+});
 
-function openPatientModal(props: Record<string, unknown>) {
-  $q.dialog({
-    component: ModalUserEdit,
-    componentProps: props
-  }).onOk(() => {
-    invalidate("patients");
-    void fetchPatients();
-  });
-}
-
-function createUser() {
-  openPatientModal({ title: "Cadastro de Clientes" });
-}
-
-function viewPatient(data: Record<string, unknown>) {
-  openPatientModal({
-    patient_id: data.id as string,
-    title: "Editar Paciente"
-  });
-}
-
-async function deletePatient(data: Record<string, unknown>) {
-  const confirmed = await confirmDelete(
-    `Excluir o paciente "${String(data.name ?? "")}"?`
+const visible = computed(() => {
+  const filtered = items.value.filter(item =>
+    matchesSearch(search.value, [
+      item.name,
+      item.document,
+      item.email,
+      item.phone
+    ])
   );
-  if (!confirmed) return;
-
-  try {
-    await services.patients.destroy(String(data.id));
-    invalidate("patients");
-    toasty.successToasty({
-      title: "Paciente excluído com sucesso!",
-      msg: "Sucesso"
-    });
-    await fetchPatients();
-  } catch (err) {
-    toasty.errorToasty({ title: "Erro ao excluir paciente", msg: "Erro" }, err);
+  if (sort.value === "name") {
+    return [...filtered].sort((a, b) =>
+      String(a.name ?? "").localeCompare(String(b.name ?? ""), "pt-BR")
+    );
   }
-}
-
-async function fetchPatients() {
-  try {
-    state.patients = (await loadPatients()) ?? [];
-    state.hasError = false;
-  } catch (error) {
-    if (isStaleError(error)) return;
-    state.hasError = true;
-    toasty.errorToasty({ title: "Erro ao carregar pacientes" }, error);
-  } finally {
-    state.isLoading = false;
-  }
-}
-
-onMounted(() => {
-  void fetchPatients();
+  // A API já devolve do mais recente para o mais antigo.
+  return filtered;
 });
+
+function openModal(props: Record<string, unknown>) {
+  $q.dialog({ component: ModalUserEdit, componentProps: props }).onOk(() => {
+    invalidate("patients");
+    void fetch();
+  });
+}
+
+function createPatient() {
+  openModal({ title: "Novo paciente" });
+}
+
+function editPatient(row: RegistryRow) {
+  openModal({ title: "Editar paciente", patient_id: String(row.id) });
+}
+
+async function deletePatient(row: RegistryRow) {
+  const removed = await removeRegistry({
+    question: `Excluir o paciente "${String(row.name ?? "")}"?`,
+    destroy: () => services.patients.destroy(String(row.id)),
+    success: "Paciente excluído com sucesso!",
+    failure: "Erro ao excluir paciente",
+    cacheKey: "patients"
+  });
+  if (removed) void fetch();
+}
 </script>

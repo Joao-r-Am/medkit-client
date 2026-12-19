@@ -1,116 +1,140 @@
 <template>
-  <q-dialog ref="dialogRef" @hide="onDialogHide">
-    <q-card class="app-modal">
-      <div class="app-modal__accent" />
-
-      <q-card-section
-        class="row items-center justify-between app-modal__header"
-      >
-        <div class="app-modal__title">{{ props.title }}</div>
-        <q-btn
-          flat
-          round
-          dense
-          icon="fa-solid fa-xmark"
-          aria-label="Fechar"
-          @click="onDialogCancel"
-        />
-      </q-card-section>
-
-      <q-card-section class="scroll app-modal__body">
-        <AppSkeletonForm v-if="state.is_loading_data" :fields="4" />
-        <q-form v-else ref="formRef" class="q-gutter-y-md" @submit.prevent>
-          <div class="row q-col-gutter-md">
-            <q-input
-              v-model="state.name.value"
-              label="Nome *"
-              placeholder="Nome completo"
-              outlined
-              dense
-              class="col-12 col-md-6"
-              :rules="[validateEmptyAndLength3]"
-            />
-            <q-input
-              :model-value="state.document.value"
-              label="Documento *"
-              placeholder="CPF ou CNPJ"
-              outlined
-              dense
-              class="col-12 col-md-6"
-              :rules="[validateDocument]"
-              @update:model-value="onDocumentInput"
-            />
-            <DateField
-              v-model="state.birth_date.value"
-              label="Data de Nascimento"
-              class="col-12 col-md-6"
-            />
-            <q-input
-              v-model="state.specialty.value"
-              label="Especialidade"
-              placeholder="Ex.: Cardiologia"
-              outlined
-              dense
-              class="col-12 col-md-6"
-            />
-            <q-input
-              v-model="state.registration_number.value"
-              label="Nº de Registro"
-              placeholder="Ex.: CRM 12345"
-              outlined
-              dense
-              class="col-12 col-md-6"
-            />
-            <q-input
-              v-model="state.phone.value"
-              label="Telefone"
-              placeholder="(11) 99999-9999"
-              outlined
-              dense
-              mask="(##) #####-####"
-              unmasked-value
-              class="col-12 col-md-6"
-            />
-          </div>
-
+  <q-dialog ref="dialogRef" v-bind="sheetProps" @hide="onDialogHide">
+    <AppDialogShell
+      :title="props.title"
+      subtitle="Quem aparece na agenda e nos links de convite"
+      @close="onDialogCancel"
+    >
+      <AppSkeletonForm v-if="state.is_loading_data" :fields="4" />
+      <q-form v-else ref="formRef" class="mk-form-grid" @submit.prevent>
+        <FormField label="Nome" required for="professional-name">
           <q-input
-            v-model="state.email.value"
-            label="E-mail"
-            placeholder="profissional@exemplo.com"
+            id="professional-name"
+            v-model="state.name.value"
+            placeholder="Dra. Helena Vasconcelos"
             outlined
-            dense
+            :rules="[validateEmptyAndLength3]"
+            data-test="professional-name"
+          />
+        </FormField>
+
+        <FormField label="CPF" required for="professional-document">
+          <q-input
+            id="professional-document"
+            :model-value="state.document.value"
+            placeholder="000.000.000-00"
+            inputmode="numeric"
+            outlined
+            class="mk-num"
+            :rules="[validateDocument]"
+            data-test="professional-document"
+            @update:model-value="onDocumentInput"
+          />
+        </FormField>
+
+        <FormField label="Especialidade" for="professional-specialty">
+          <q-select
+            id="professional-specialty"
+            :model-value="state.specialty.value || null"
+            :options="specialtyOptions"
+            placeholder="Clínica Geral"
+            outlined
+            use-input
+            hide-selected
+            fill-input
+            input-debounce="0"
+            data-test="professional-specialty"
+            @filter="filterSpecialties"
+            @input-value="value => (state.specialty.value = value)"
+            @update:model-value="
+              value => (state.specialty.value = String(value ?? ''))
+            "
+          />
+        </FormField>
+
+        <FormField
+          label="Nº de registro (CRM, CRO…)"
+          for="professional-registration"
+        >
+          <q-input
+            id="professional-registration"
+            v-model="state.registration_number.value"
+            placeholder="CRM 123456"
+            outlined
+          />
+        </FormField>
+
+        <FormField label="Telefone" for="professional-phone">
+          <q-input
+            id="professional-phone"
+            v-model="state.phone.value"
+            placeholder="(11) 99999-9999"
+            inputmode="tel"
+            outlined
+            mask="(##) #####-####"
+            unmasked-value
+            class="mk-num"
+          />
+        </FormField>
+
+        <FormField label="E-mail" for="professional-email">
+          <q-input
+            id="professional-email"
+            v-model="state.email.value"
+            type="email"
+            placeholder="profissional@clinica.com"
+            outlined
             :rules="[validateOptionalEmail]"
           />
-        </q-form>
-      </q-card-section>
+        </FormField>
 
-      <q-card-actions align="right" class="app-modal__footer">
+        <FormField label="Data de nascimento" for="professional-birth">
+          <DateField id="professional-birth" v-model="state.birth_date.value" />
+        </FormField>
+
+        <SoonFeature
+          v-if="!props.professional_id"
+          block
+          class="mk-form-grid__full"
+        >
+          <q-checkbox
+            :model-value="false"
+            label="Criar agenda própria para este profissional com os horários da clínica."
+          />
+        </SoonFeature>
+      </q-form>
+
+      <template #actions>
         <q-btn
           flat
-          no-caps
-          class="bg-grey text-bold"
+          class="mk-btn-secondary"
           label="Cancelar"
-          color="dark"
           @click="onDialogCancel"
         />
         <q-btn
-          unelevated
-          no-caps
-          label="Salvar"
           color="primary"
+          label="Salvar profissional"
           :loading="state.is_loading"
+          :disable="state.is_loading_data"
+          data-test="save-professional"
           @click="handleSubmit"
         />
-      </q-card-actions>
-    </q-card>
+      </template>
+    </AppDialogShell>
   </q-dialog>
 </template>
 
 <script setup lang="ts">
 import { onMounted, reactive, ref } from "vue";
+import type { Ref } from "vue";
 import { useDialogPluginComponent } from "quasar";
 import type { QForm } from "quasar";
 import DateField from "@/components/fields/DateField.vue";
+import AppDialogShell from "@/components/ui/AppDialogShell.vue";
+import FormField from "@/components/ui/FormField.vue";
+import SoonFeature from "@/components/ui/SoonFeature.vue";
+import { useSheetDialog } from "@/composables/useSheetDialog";
+import { loadProfessionals } from "@/services/queries";
 import AppSkeletonForm from "@/components/feedback/AppSkeletonForm.vue";
 import {
   validateEmptyAndLength3,
@@ -132,6 +156,7 @@ const emit = defineEmits([...useDialogPluginComponent.emits]);
 
 const { dialogRef, onDialogHide, onDialogOK, onDialogCancel } =
   useDialogPluginComponent();
+const { sheetProps } = useSheetDialog();
 
 const formRef = ref<QForm | null>(null);
 
@@ -147,7 +172,34 @@ const state = reactive({
   email: { value: "" }
 });
 
+/** Especialidades já usadas na clínica, sugeridas no campo (aceita texto livre). */
+const knownSpecialties = ref<string[]>([]);
+const specialtyOptions = ref<string[]>([]);
+
+function filterSpecialties(value: string, update: (fn: () => void) => void) {
+  update(() => {
+    const term = value.trim().toLocaleLowerCase("pt-BR");
+    specialtyOptions.value = knownSpecialties.value.filter(item =>
+      item.toLocaleLowerCase("pt-BR").includes(term)
+    );
+  });
+}
+
+async function loadKnownSpecialties(target: Ref<string[]>) {
+  try {
+    const { items } = await loadProfessionals();
+    target.value = [
+      ...new Set(
+        items.map(item => String(item.specialty ?? "").trim()).filter(Boolean)
+      )
+    ].sort((a, b) => a.localeCompare(b, "pt-BR"));
+  } catch {
+    target.value = [];
+  }
+}
+
 onMounted(async () => {
+  void loadKnownSpecialties(knownSpecialties);
   if (!props.professional_id) return;
 
   state.is_loading_data = true;

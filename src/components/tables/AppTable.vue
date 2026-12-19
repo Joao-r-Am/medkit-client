@@ -8,7 +8,7 @@
     <AppSkeletonTable v-show="loading" :columns="columns" :rows="6" />
     <q-table
       v-show="!loading"
-      v-model:pagination="pagination"
+      :pagination="tablePagination"
       class="app-table"
       :class="{ 'app-table--cards': compact }"
       flat
@@ -20,6 +20,8 @@
       :rows-per-page-options="ROWS_PER_PAGE"
       :no-data-label="noDataLabel"
       binary-state-sort
+      @update:pagination="onPagination"
+      @request="onRequest"
     >
       <template #header="headerProps">
         <q-tr :props="headerProps" class="app-table__header">
@@ -199,9 +201,18 @@ const props = withDefaults(
     /** Mostra o skeleton no lugar da tabela enquanto o dado carrega. */
     loading?: boolean;
     noDataLabel?: string;
+    /**
+     * Total no servidor. Quando informado, a tabela pagina no servidor: as
+     * linhas são só a página atual e cada troca de página emite `request`.
+     */
+    total?: number | undefined;
   }>(),
   { loading: false, noDataLabel: "Nenhum registro encontrado." }
 );
+
+const emit = defineEmits<{
+  request: [value: { page: number; rowsPerPage: number }];
+}>();
 
 const slots = useSlots();
 const compact = useCompact();
@@ -221,20 +232,50 @@ function initialPagination(): TablePagination {
 
 const pagination = ref<TablePagination>(initialPagination());
 
+const serverMode = computed(() => props.total !== undefined);
+
+/** No modo servidor o q-table precisa do `rowsNumber` para saber o total. */
+const tablePagination = computed(() =>
+  serverMode.value
+    ? { ...pagination.value, rowsNumber: props.total ?? 0 }
+    : pagination.value
+);
+
+function onPagination(value: TablePagination) {
+  pagination.value = {
+    sortBy: value.sortBy,
+    descending: value.descending,
+    page: value.page,
+    rowsPerPage: value.rowsPerPage
+  };
+}
+
+function onRequest(request: { pagination: TablePagination }) {
+  onPagination(request.pagination);
+  emit("request", {
+    page: request.pagination.page,
+    rowsPerPage: request.pagination.rowsPerPage
+  });
+}
+
 const rowsPerPage = computed({
   get: () => pagination.value.rowsPerPage,
   set: value => {
     pagination.value = { ...pagination.value, rowsPerPage: value, page: 1 };
+    // Sempre avisa: quem pagina no servidor precisa manter o mesmo tamanho
+    // de página mesmo quando a troca acontece no modo local (ex.: na busca).
+    emit("request", { page: 1, rowsPerPage: value });
   }
 });
 
 const rangeLabel = computed(() => {
-  const total = props.rows.length;
+  const total = serverMode.value ? (props.total ?? 0) : props.rows.length;
   if (total === 0) return "0 de 0";
   const { page, rowsPerPage: perPage } = pagination.value;
   const first = (page - 1) * perPage + 1;
   const last = Math.min(page * perPage, total);
-  return `${first}–${last} de ${total}`;
+  const fmt = (value: number) => value.toLocaleString("pt-BR");
+  return `${fmt(first)}–${fmt(last)} de ${fmt(total)}`;
 });
 
 function titleColumn(cols: ItemColumn[]): ItemColumn {
@@ -263,9 +304,16 @@ function cellScope(item: ItemScope, col: ItemColumn) {
 watch(
   () => props.rows,
   () => {
+    // No modo servidor as linhas mudam a cada página: quem manda é o `request`.
+    if (serverMode.value) return;
     pagination.value = { ...pagination.value, page: 1 };
   }
 );
+
+// Entrar ou sair do modo servidor (ex.: busca nos exames) volta à página 1.
+watch(serverMode, () => {
+  pagination.value = { ...pagination.value, page: 1 };
+});
 
 let unsubscribe: (() => void) | null = null;
 

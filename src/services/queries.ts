@@ -484,27 +484,86 @@ export function loadTodayAppointmentsCount(now: Date = new Date()) {
   });
 }
 
+// ============================================================
+// Cadastros
+//
+// Pacientes, profissionais e procedimentos são da clínica e cabem na memória:
+// vêm todas as páginas (a API corta em 100 por página) e a busca/filtros são
+// locais. Exames são o catálogo TUSS global, grande demais para isso: paginam
+// no servidor, e a busca usa `/selects` (única rota da API com `q`).
+// Os registros vêm com chaves em snake_case (a API serializa em camelCase).
+// ============================================================
+
+export type RegistryRow = Record<string, unknown>;
+
+function loadRegistry(
+  key: string,
+  fetchPage: (page: number) => Promise<PagedResponse<unknown>>
+): Promise<AllPages<RegistryRow>> {
+  return cached(key, () =>
+    fetchAllPages<unknown>(fetchPage).then(result => ({
+      truncated: result.truncated,
+      items: result.items.map(item => withSnakeKeys<RegistryRow>(item))
+    }))
+  );
+}
+
 export function loadPatients() {
-  return cached("patients", () =>
-    services.patients.getAll({ limit: 20, offset: 0 })
+  return loadRegistry("patients:all", page =>
+    services.patients.getList({ page, limit: PAGE_LIMIT })
   );
 }
 
 export function loadProfessionals() {
-  return cached("registrations:professionals", () =>
-    services.professionals.getAll({ page: 1, limit: 100 })
+  return loadRegistry("registrations:professionals", page =>
+    services.professionals.getList({ page, limit: PAGE_LIMIT })
   );
 }
 
 export function loadProcedures() {
-  return cached("registrations:procedures", () =>
-    services.procedures.getAll({ page: 1, limit: 100 })
+  return loadRegistry("registrations:procedures", page =>
+    services.procedures.getList({ page, limit: PAGE_LIMIT })
   );
 }
 
-export function loadExams() {
-  return cached("registrations:exams", () =>
-    services.exams.getAll({ page: 1, limit: 100 })
+export type ExamsQuery = { page: number; limit: number; search: string };
+
+/** `total` é null na busca: o `/selects` não devolve o total. */
+export type ExamsPage = { items: RegistryRow[]; total: number | null };
+
+export const EXAM_SEARCH_LIMIT = 100;
+
+export function defaultExamsQuery(): ExamsQuery {
+  return { page: 1, limit: 10, search: "" };
+}
+
+export function loadExamsPage(query: ExamsQuery): Promise<ExamsPage> {
+  const search = query.search.trim();
+  if (search) {
+    return cached(`registrations:exams:search:${search.toLowerCase()}`, () =>
+      services.selects
+        .getAll({
+          resource: "exams",
+          q: search,
+          order: "name",
+          page: 1,
+          limit: EXAM_SEARCH_LIMIT
+        })
+        .then(items => ({
+          items: items.map(item => withSnakeKeys<RegistryRow>(item)),
+          total: null
+        }))
+    );
+  }
+  return cached(`registrations:exams:page:${query.page}:${query.limit}`, () =>
+    services.exams
+      .getList({ page: query.page, limit: query.limit })
+      .then(response => ({
+        items: (response.data ?? []).map(item =>
+          withSnakeKeys<RegistryRow>(item)
+        ),
+        total: Number(response.meta?.total ?? response.data?.length ?? 0)
+      }))
   );
 }
 
@@ -524,7 +583,7 @@ const ROUTE_PREFETCH: Record<string, () => Promise<unknown>> = {
   "/patients": loadPatients,
   "/registrations/professionals": loadProfessionals,
   "/registrations/procedures": loadProcedures,
-  "/registrations/exams": loadExams
+  "/registrations/exams": () => loadExamsPage(defaultExamsQuery())
 };
 
 export function prefetchRoute(path: string): Promise<unknown> {

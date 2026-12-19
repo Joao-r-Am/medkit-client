@@ -114,7 +114,7 @@
               class="mk-slot mk-num"
               :class="{
                 'mk-slot--taken': isTaken(slot),
-                'mk-slot--selected': state.schedule_slot_id === slot.id,
+                'mk-slot--selected': state.schedule_slot_id === slot.id
               }"
               :disabled="isTaken(slot)"
               :aria-pressed="state.schedule_slot_id === slot.id"
@@ -252,7 +252,7 @@ const STATUS_OPTIONS = [
   { label: "Confirmado", value: "CONFIRMED" },
   { label: "Concluído", value: "COMPLETED" },
   { label: "Cancelado", value: "CANCELLED" },
-  { label: "Não compareceu", value: "NO_SHOW" },
+  { label: "Não compareceu", value: "NO_SHOW" }
 ];
 
 function disablePastDates(dateKey: string) {
@@ -288,11 +288,11 @@ const state = reactive({
   start_time: { value: undefined as Date | undefined },
   end_time: { value: undefined as Date | undefined },
   status: { value: "" },
-  notes: { value: "" },
+  notes: { value: "" }
 });
 
 const selectedDateKey = computed(() =>
-  state.date.value ? toDateKey(state.date.value) : null,
+  state.date.value ? toDateKey(state.date.value) : null
 );
 
 /*
@@ -304,15 +304,15 @@ const daySlots = computed(() => {
   if (!professional || !selectedDateKey.value) return [];
   return state.slots
     .filter(
-      (slot) =>
+      slot =>
         slot.professionalId === professional &&
         !!slot.startTime &&
         !isSlotBlocked(slot) &&
-        toDateKey(slot.startTime) === selectedDateKey.value,
+        toDateKey(slot.startTime) === selectedDateKey.value
     )
     .sort(
       (a, b) =>
-        new Date(a.startTime!).getTime() - new Date(b.startTime!).getTime(),
+        new Date(a.startTime!).getTime() - new Date(b.startTime!).getTime()
     );
 });
 
@@ -320,17 +320,17 @@ const weekdayDate = new Intl.DateTimeFormat("pt-BR", {
   weekday: "long",
   day: "2-digit",
   month: "2-digit",
-  year: "numeric",
+  year: "numeric"
 });
 
 /** "Clínica Bem Estar · segunda-feira, 14/12/2026" */
 const subtitle = computed(() =>
   [
     hasActiveClinic.value ? activeClinicName.value : "",
-    state.date.value ? weekdayDate.format(state.date.value) : "",
+    state.date.value ? weekdayDate.format(state.date.value) : ""
   ]
     .filter(Boolean)
-    .join(" · "),
+    .join(" · ")
 );
 
 const slotsTitle = computed(() => {
@@ -342,9 +342,9 @@ const slotsTitle = computed(() => {
 function isTaken(slot: Slot): boolean {
   return isSlotTaken({
     appointments: (slot.appointments ?? []).filter(
-      (appointment) =>
-        !props.appointment_id || appointment.id !== props.appointment_id,
-    ),
+      appointment =>
+        !props.appointment_id || appointment.id !== props.appointment_id
+    )
   });
 }
 
@@ -403,7 +403,7 @@ async function loadAppointment(id: string) {
   if (error || !data) {
     toasty.errorToasty(
       { title: "Erro ao carregar agendamento", msg: "Erro" },
-      error,
+      error
     );
     return;
   }
@@ -438,7 +438,7 @@ async function handleSubmit() {
     ) {
       toasty.warnToasty({
         title: "Verifique os campos do formulário",
-        msg: "Atenção",
+        msg: "Atenção"
       });
       return;
     }
@@ -451,7 +451,7 @@ async function handleSubmit() {
     if (!start || !end) {
       toasty.warnToasty({
         title: "Preencha a data e os horários",
-        msg: "Atenção",
+        msg: "Atenção"
       });
       return;
     }
@@ -465,20 +465,20 @@ async function handleSubmit() {
       start_time: start,
       end_time: end,
       status: state.status.value,
-      notes: state.notes.value || undefined,
+      notes: state.notes.value || undefined
     };
 
     if (props.appointment_id) {
       await services.appointments.update(props.appointment_id, payload);
       toasty.successToasty({
         title: "Agendamento atualizado com sucesso!",
-        msg: "Sucesso",
+        msg: "Sucesso"
       });
     } else {
       await services.appointments.create(payload);
       toasty.successToasty({
         title: "Agendamento cadastrado com sucesso!",
-        msg: "Sucesso",
+        msg: "Sucesso"
       });
     }
 
@@ -486,7 +486,7 @@ async function handleSubmit() {
   } catch (error) {
     toasty.errorToasty(
       { title: "Erro ao salvar agendamento", msg: "Erro" },
-      error,
+      error
     );
   } finally {
     state.isLoading = false;
@@ -500,11 +500,11 @@ onMounted(async () => {
     // Todas as páginas (a API corta em 100); cache compartilhado com a agenda.
     const [slots, professionals] = await Promise.all([
       loadScheduleSlots(),
-      loadProfessionalOptions().catch(() => []),
+      loadProfessionalOptions().catch(() => [])
     ]);
     state.slots = slots as Slot[];
     state.professional_names = new Map(
-      professionals.map((item) => [item.id, item.name ?? ""]),
+      professionals.map(item => [item.id, item.name ?? ""])
     );
 
     if (props.appointment_id) {
@@ -517,7 +517,7 @@ onMounted(async () => {
   } catch (error) {
     toasty.errorToasty(
       { title: "Erro ao carregar dados do agendamento", msg: "Erro" },
-      error,
+      error
     );
   } finally {
     state.isLoadingData = false;

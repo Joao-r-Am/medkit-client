@@ -5,7 +5,8 @@
     :style="{
       width: `${size}px`,
       height: `${size}px`,
-      fontSize: `${fontSize}px`
+      fontSize: `${fontSize}px`,
+      ...(color ? { boxShadow: `inset 0 0 0 2px ${color}` } : {})
     }"
     aria-hidden="true"
   >
@@ -28,6 +29,8 @@ const props = withDefaults(
     letters?: 1 | 2;
     /** round: pessoas; square: clínicas. */
     shape?: "round" | "square";
+    /** Anel com a cor da pessoa (ex.: cor do profissional na agenda). */
+    color?: string | undefined;
   }>(),
   { name: "", size: 36, variant: "sand", letters: 2, shape: "round" }
 );

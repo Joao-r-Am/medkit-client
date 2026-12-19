@@ -1,102 +1,106 @@
 <template>
-  <q-dialog ref="dialogRef" @hide="onDialogHide">
-    <q-card class="app-modal">
-      <div class="app-modal__accent" />
-
-      <q-card-section
-        class="row items-center justify-between app-modal__header"
-      >
-        <div class="app-modal__title">{{ props.title }}</div>
-        <q-btn
-          flat
-          round
-          dense
-          icon="fa-solid fa-xmark"
-          aria-label="Fechar"
-          @click="onDialogCancel"
-        />
-      </q-card-section>
-
-      <q-card-section class="scroll app-modal__body">
-        <AppSkeletonForm v-if="state.is_loading_data" :fields="4" />
-        <q-form v-else ref="formRef" class="q-gutter-y-md" @submit.prevent>
+  <q-dialog ref="dialogRef" v-bind="sheetProps" @hide="onDialogHide">
+    <AppDialogShell
+      :title="props.title"
+      subtitle="Os campos com * são obrigatórios"
+      @close="onDialogCancel"
+    >
+      <AppSkeletonForm v-if="state.is_loading_data" :fields="4" />
+      <q-form v-else ref="formRef" class="mk-form-grid" @submit.prevent>
+        <FormField label="Nome completo" required for="patient-name">
           <q-input
+            id="patient-name"
             v-model="state.name.value"
-            label="Nome *"
-            placeholder="Nome completo"
+            placeholder="Nome e sobrenome"
             outlined
-            dense
             :rules="[validateEmptyAndLength3]"
+            data-test="patient-name"
           />
+        </FormField>
 
-          <div class="row q-col-gutter-md">
-            <q-input
-              :model-value="state.document.value"
-              label="Documento *"
-              placeholder="CPF ou CNPJ"
-              outlined
-              dense
-              class="col-12 col-md-6"
-              :rules="[validateDocument]"
-              @update:model-value="onDocumentInput"
-            />
-            <DateField
-              v-model="state.birth_date.value"
-              label="Data de Nascimento"
-              class="col-12 col-md-6"
-            />
-            <q-input
-              v-model="state.phone.value"
-              label="Telefone"
-              placeholder="(11) 99999-9999"
-              outlined
-              dense
-              mask="(##) #####-####"
-              unmasked-value
-              class="col-12 col-md-6"
-            />
-            <q-input
-              v-model="state.email.value"
-              label="E-mail *"
-              placeholder="paciente@exemplo.com"
-              outlined
-              dense
-              class="col-12 col-md-6"
-              :rules="[validateEmptyAndEmail]"
-            />
-          </div>
-
+        <FormField label="CPF" required for="patient-document">
           <q-input
-            v-model="state.observations.value"
-            label="Observações"
-            placeholder="Observações relevantes..."
+            id="patient-document"
+            :model-value="state.document.value"
+            placeholder="000.000.000-00"
+            inputmode="numeric"
             outlined
-            dense
+            class="mk-num"
+            :rules="[validateDocument]"
+            data-test="patient-document"
+            @update:model-value="onDocumentInput"
+          />
+        </FormField>
+
+        <FormField label="Data de nascimento" for="patient-birth">
+          <DateField id="patient-birth" v-model="state.birth_date.value" />
+        </FormField>
+
+        <FormField label="Telefone / WhatsApp" for="patient-phone">
+          <q-input
+            id="patient-phone"
+            v-model="state.phone.value"
+            placeholder="(11) 99999-9999"
+            inputmode="tel"
+            outlined
+            mask="(##) #####-####"
+            unmasked-value
+            class="mk-num"
+          />
+        </FormField>
+
+        <FormField
+          label="E-mail"
+          required
+          for="patient-email"
+          class="mk-form-grid__full"
+        >
+          <q-input
+            id="patient-email"
+            v-model="state.email.value"
+            type="email"
+            placeholder="paciente@exemplo.com"
+            outlined
+            :rules="[validateEmptyAndEmail]"
+          />
+        </FormField>
+
+        <FormField
+          label="Observações"
+          optional
+          for="patient-observations"
+          class="mk-form-grid__full"
+        >
+          <q-input
+            id="patient-observations"
+            v-model="state.observations.value"
+            placeholder="Alergias, convênio, preferências de horário…"
+            outlined
             type="textarea"
             autogrow
           />
-        </q-form>
-      </q-card-section>
+        </FormField>
+      </q-form>
 
-      <q-card-actions align="right" class="app-modal__footer">
+      <template #footer-hint>O CPF evita cadastro duplicado</template>
+
+      <template #actions>
         <q-btn
           flat
-          no-caps
-          class="bg-grey text-bold"
+          class="mk-btn-secondary"
           label="Cancelar"
-          color="dark"
           @click="onDialogCancel"
         />
         <q-btn
-          unelevated
-          no-caps
-          label="Salvar"
           color="primary"
+          label="Salvar paciente"
           :loading="state.is_loading"
+          :disable="state.is_loading_data"
+          data-test="save-patient"
           @click="handleSubmit"
         />
-      </q-card-actions>
-    </q-card>
+      </template>
+    </AppDialogShell>
   </q-dialog>
 </template>
 
@@ -105,6 +109,9 @@ import { onMounted, reactive, ref } from "vue";
 import { useDialogPluginComponent } from "quasar";
 import type { QForm } from "quasar";
 import DateField from "@/components/fields/DateField.vue";
+import AppDialogShell from "@/components/ui/AppDialogShell.vue";
+import FormField from "@/components/ui/FormField.vue";
+import { useSheetDialog } from "@/composables/useSheetDialog";
 import AppSkeletonForm from "@/components/feedback/AppSkeletonForm.vue";
 import {
   validateEmptyAndLength3,
@@ -126,6 +133,7 @@ const emit = defineEmits([...useDialogPluginComponent.emits]);
 
 const { dialogRef, onDialogHide, onDialogOK, onDialogCancel } =
   useDialogPluginComponent();
+const { sheetProps } = useSheetDialog();
 
 const formRef = ref<QForm | null>(null);
 

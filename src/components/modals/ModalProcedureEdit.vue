@@ -1,76 +1,78 @@
 <template>
-  <q-dialog ref="dialogRef" @hide="onDialogHide">
-    <q-card class="app-modal">
-      <div class="app-modal__accent" />
-
-      <q-card-section
-        class="row items-center justify-between app-modal__header"
-      >
-        <div class="app-modal__title">{{ props.title }}</div>
-        <q-btn
-          flat
-          round
-          dense
-          icon="fa-solid fa-xmark"
-          aria-label="Fechar"
-          @click="onDialogCancel"
-        />
-      </q-card-section>
-
-      <q-card-section class="scroll app-modal__body">
-        <AppSkeletonForm v-if="state.is_loading_data" :fields="3" />
-        <q-form v-else ref="formRef" class="q-gutter-y-md" @submit.prevent>
+  <q-dialog ref="dialogRef" v-bind="sheetProps" @hide="onDialogHide">
+    <AppDialogShell
+      :title="props.title"
+      subtitle="Os campos com * são obrigatórios"
+      @close="onDialogCancel"
+    >
+      <AppSkeletonForm v-if="state.is_loading_data" :fields="3" />
+      <q-form v-else ref="formRef" class="mk-form-grid" @submit.prevent>
+        <FormField label="Nome" required for="procedure-name">
           <q-input
+            id="procedure-name"
             v-model="state.name.value"
-            label="Nome *"
-            placeholder="Nome do procedimento"
+            placeholder="Consulta ortopédica"
             outlined
-            dense
             :rules="[validateEmptyAndLength3]"
+            data-test="procedure-name"
           />
+        </FormField>
 
+        <FormField label="Duração (minutos)" for="procedure-duration">
           <q-input
-            v-model="state.description.value"
-            label="Descrição"
-            placeholder="Descrição do procedimento..."
-            outlined
-            dense
-            type="textarea"
-            autogrow
-          />
-
-          <q-input
+            id="procedure-duration"
             v-model.number="state.duration_minutes.value"
             type="number"
             min="1"
-            label="Duração (minutos)"
-            placeholder="Ex.: 45"
+            placeholder="30"
             outlined
-            dense
+            class="mk-num"
             :rules="[validateDurationMinutesRule]"
+            data-test="procedure-duration"
           />
-        </q-form>
-      </q-card-section>
+        </FormField>
 
-      <q-card-actions align="right" class="app-modal__footer">
+        <FormField
+          label="Descrição"
+          optional
+          for="procedure-description"
+          class="mk-form-grid__full"
+        >
+          <q-input
+            id="procedure-description"
+            v-model="state.description.value"
+            placeholder="Avaliação musculoesquelética e ortopédica."
+            outlined
+            type="textarea"
+            autogrow
+          />
+        </FormField>
+
+        <SoonFeature block class="mk-form-grid__full">
+          <q-checkbox
+            :model-value="false"
+            label="Deixar disponível no link de autoagendamento."
+          />
+        </SoonFeature>
+      </q-form>
+
+      <template #actions>
         <q-btn
           flat
-          no-caps
-          class="bg-grey text-bold"
+          class="mk-btn-secondary"
           label="Cancelar"
-          color="dark"
           @click="onDialogCancel"
         />
         <q-btn
-          unelevated
-          no-caps
-          label="Salvar"
           color="primary"
+          label="Salvar procedimento"
           :loading="state.is_loading"
+          :disable="state.is_loading_data"
+          data-test="save-procedure"
           @click="handleSubmit"
         />
-      </q-card-actions>
-    </q-card>
+      </template>
+    </AppDialogShell>
   </q-dialog>
 </template>
 
@@ -79,6 +81,10 @@ import { onMounted, reactive, ref } from "vue";
 import { useDialogPluginComponent } from "quasar";
 import type { QForm } from "quasar";
 import AppSkeletonForm from "@/components/feedback/AppSkeletonForm.vue";
+import AppDialogShell from "@/components/ui/AppDialogShell.vue";
+import FormField from "@/components/ui/FormField.vue";
+import SoonFeature from "@/components/ui/SoonFeature.vue";
+import { useSheetDialog } from "@/composables/useSheetDialog";
 import { validateEmptyAndLength3 } from "@/utils/validators";
 import services from "@/services";
 import toasty from "@/utils/toast";
@@ -94,6 +100,7 @@ const emit = defineEmits([...useDialogPluginComponent.emits]);
 
 const { dialogRef, onDialogHide, onDialogOK, onDialogCancel } =
   useDialogPluginComponent();
+const { sheetProps } = useSheetDialog();
 
 const formRef = ref<QForm | null>(null);
 

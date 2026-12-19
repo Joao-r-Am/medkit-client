@@ -63,3 +63,66 @@ describe("AppTable — skeleton de carregamento", () => {
     wrapper.unmount();
   });
 });
+
+describe("AppTable — paginação no servidor", () => {
+  /** q-table mínimo: expõe a paginação recebida e o rodapé da AppTable. */
+  const QTableStub = {
+    name: "QTable",
+    props: ["pagination", "rows"],
+    emits: ["request", "update:pagination"],
+    template: `<div data-test="q-table" :data-rows-number="pagination.rowsNumber">
+      <slot name="bottom" :is-first-page="pagination.page === 1" :is-last-page="false" />
+    </div>`
+  };
+
+  const rows = Array.from({ length: 10 }, (_, index) => ({ id: `e${index}` }));
+
+  function mountServerTable(total: number | undefined) {
+    return mount(AppTable, {
+      props: { rows, columns, loading: false, total },
+      global: { components: { QTable: QTableStub } }
+    });
+  }
+
+  it("com total, o rótulo usa o total do servidor", () => {
+    const wrapper = mountServerTable(5000);
+
+    expect(wrapper.find(".app-table__range").text()).toBe(
+      "Mostrando 1–10 de 5.000"
+    );
+    expect(wrapper.find('[data-test="q-table"]').attributes()).toHaveProperty(
+      "data-rows-number",
+      "5000"
+    );
+    wrapper.unmount();
+  });
+
+  it("trocar de página emite request e atualiza o rótulo", async () => {
+    const wrapper = mountServerTable(5000);
+
+    wrapper.findComponent({ name: "QTable" }).vm.$emit("request", {
+      pagination: { sortBy: null, descending: false, page: 2, rowsPerPage: 10 }
+    });
+    await wrapper.vm.$nextTick();
+
+    expect(wrapper.emitted("request")).toEqual([
+      [{ page: 2, rowsPerPage: 10 }]
+    ]);
+    expect(wrapper.find(".app-table__range").text()).toBe(
+      "Mostrando 11–20 de 5.000"
+    );
+    wrapper.unmount();
+  });
+
+  it("sem total continua paginando localmente", () => {
+    const wrapper = mountServerTable(undefined);
+
+    expect(wrapper.find(".app-table__range").text()).toBe(
+      "Mostrando 1–10 de 10"
+    );
+    expect(
+      wrapper.find('[data-test="q-table"]').attributes("data-rows-number")
+    ).toBeUndefined();
+    wrapper.unmount();
+  });
+});

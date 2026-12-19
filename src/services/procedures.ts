@@ -2,6 +2,20 @@ import httpClient from "./http";
 import { buildError } from "./utils";
 
 export default {
+  /** Página da listagem com o `meta` do paginador (total, última página). */
+  getList: async ({
+    page = 1,
+    limit = 100
+  }: { page?: number; limit?: number } = {}) => {
+    const response = await httpClient.get("/procedures", {
+      params: { page, limit }
+    });
+    return response.data as {
+      data: unknown[];
+      meta?: { total?: number; last_page?: number; lastPage?: number };
+    };
+  },
+
   getAll: async ({
     page = 1,
     limit = 100

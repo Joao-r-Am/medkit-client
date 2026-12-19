@@ -1,127 +1,156 @@
 <template>
-  <q-dialog ref="dialogRef" @hide="onDialogHide">
-    <q-card class="app-modal">
-      <div class="app-modal__accent" />
-
-      <q-card-section
-        class="row items-center justify-between app-modal__header"
-      >
-        <div class="app-modal__title">{{ props.title }}</div>
-        <q-btn
-          flat
-          round
-          dense
-          icon="fa-solid fa-xmark"
-          aria-label="Fechar"
-          @click="onDialogCancel"
-        />
-      </q-card-section>
-
-      <q-card-section class="scroll app-modal__body">
-        <AppSkeletonForm v-if="state.is_loading_data" :fields="5" />
-        <q-form v-else ref="formRef" class="q-gutter-y-md" @submit.prevent>
-          <div class="row q-col-gutter-md">
-            <q-input
-              v-model="state.code.value"
-              label="Código"
-              placeholder="Ex.: ECO"
-              outlined
-              dense
-              class="col-12 col-md-6"
-            />
-            <q-input
-              v-model="state.name.value"
-              label="Nome *"
-              placeholder="Nome do exame"
-              outlined
-              dense
-              class="col-12 col-md-6"
-              :rules="[validateEmptyAndLength3]"
-            />
-            <q-input
-              v-model="state.type.value"
-              label="Tipo"
-              placeholder="Ex.: Imagem, Laboratorial"
-              outlined
-              dense
-              class="col-12 col-md-6"
-            />
-            <q-input
-              v-model="state.specialty.value"
-              label="Especialidade"
-              placeholder="Ex.: Cardiologia"
-              outlined
-              dense
-              class="col-12 col-md-6"
-            />
-            <q-input
-              v-model.number="state.duration_minutes.value"
-              type="number"
-              min="1"
-              label="Duração (minutos)"
-              placeholder="Ex.: 30"
-              outlined
-              dense
-              class="col-12 col-md-6"
-              :rules="[validateDurationMinutesRule]"
-            />
-            <q-select
-              v-model="state.tags.value"
-              :options="tagOptions"
-              multiple
-              use-input
-              use-chips
-              hide-dropdown-icon
-              new-value-mode="add-unique"
-              label="Tags"
-              placeholder="Pressione Enter para adicionar"
-              outlined
-              dense
-              class="col-12 col-md-6"
-            />
-          </div>
-
+  <q-dialog ref="dialogRef" v-bind="sheetProps" @hide="onDialogHide">
+    <AppDialogShell
+      :title="props.title"
+      :subtitle="
+        props.readonly
+          ? 'Catálogo TUSS mantido pela plataforma'
+          : 'Os campos com * são obrigatórios'
+      "
+      @close="onDialogCancel"
+    >
+      <AppSkeletonForm v-if="state.is_loading_data" :fields="5" />
+      <q-form v-else ref="formRef" class="mk-form-grid" @submit.prevent>
+        <FormField label="Código" for="exam-code">
           <q-input
-            v-model="state.description.value"
-            label="Descrição"
-            placeholder="Descrição do exame..."
+            id="exam-code"
+            v-model="state.code.value"
+            placeholder="40901220"
             outlined
-            dense
-            type="textarea"
-            autogrow
+            class="mk-num"
+            :readonly="props.readonly"
+            data-test="exam-code"
           />
+        </FormField>
 
+        <FormField label="Nome" :required="!props.readonly" for="exam-name">
           <q-input
+            id="exam-name"
+            v-model="state.name.value"
+            placeholder="Nome do exame"
+            outlined
+            :readonly="props.readonly"
+            :rules="[validateEmptyAndLength3]"
+            data-test="exam-name"
+          />
+        </FormField>
+
+        <FormField label="Tipo" for="exam-type">
+          <q-input
+            id="exam-type"
+            v-model="state.type.value"
+            placeholder="Imagem, Laboratorial, TUSS 22…"
+            outlined
+            :readonly="props.readonly"
+          />
+        </FormField>
+
+        <FormField label="Especialidade" for="exam-specialty">
+          <q-input
+            id="exam-specialty"
+            v-model="state.specialty.value"
+            placeholder="Cardiologia"
+            outlined
+            :readonly="props.readonly"
+          />
+        </FormField>
+
+        <FormField label="Duração (min)" for="exam-duration">
+          <q-input
+            id="exam-duration"
+            v-model.number="state.duration_minutes.value"
+            type="number"
+            min="1"
+            placeholder="30"
+            outlined
+            class="mk-num"
+            :readonly="props.readonly"
+            :rules="[validateDurationMinutesRule]"
+          />
+        </FormField>
+
+        <FormField
+          label="Tags"
+          for="exam-tags"
+          :hint="props.readonly ? '' : 'Digite e pressione Enter'"
+        >
+          <q-select
+            id="exam-tags"
+            v-model="state.tags.value"
+            :options="tagOptions"
+            multiple
+            use-input
+            use-chips
+            hide-dropdown-icon
+            new-value-mode="add-unique"
+            placeholder="jejum, invasivo…"
+            outlined
+            :readonly="props.readonly"
+            data-test="exam-tags-input"
+          />
+        </FormField>
+
+        <FormField
+          label="Instruções de preparo"
+          optional
+          for="exam-preparation"
+          class="mk-form-grid__full"
+        >
+          <q-input
+            id="exam-preparation"
             v-model="state.preparation_instructions.value"
-            label="Instruções de Preparo"
-            placeholder="Instruções de preparo do exame..."
+            placeholder="Jejum de 8 horas. Trazer exames anteriores."
             outlined
-            dense
             type="textarea"
             autogrow
+            :readonly="props.readonly"
           />
-        </q-form>
-      </q-card-section>
+        </FormField>
 
-      <q-card-actions align="right" class="app-modal__footer">
+        <FormField
+          label="Descrição"
+          optional
+          for="exam-description"
+          class="mk-form-grid__full"
+        >
+          <q-input
+            id="exam-description"
+            v-model="state.description.value"
+            placeholder="Descrição do exame"
+            outlined
+            type="textarea"
+            autogrow
+            :readonly="props.readonly"
+          />
+        </FormField>
+      </q-form>
+
+      <template #actions>
         <q-btn
-          flat
-          no-caps
-          class="bg-grey text-bold"
-          label="Cancelar"
-          color="dark"
+          v-if="props.readonly"
+          color="primary"
+          label="Fechar"
+          data-test="close-exam"
           @click="onDialogCancel"
         />
-        <q-btn
-          unelevated
-          no-caps
-          label="Salvar"
-          color="primary"
-          :loading="state.is_loading"
-          @click="handleSubmit"
-        />
-      </q-card-actions>
-    </q-card>
+        <template v-else>
+          <q-btn
+            flat
+            class="mk-btn-secondary"
+            label="Cancelar"
+            @click="onDialogCancel"
+          />
+          <q-btn
+            color="primary"
+            label="Salvar exame"
+            :loading="state.is_loading"
+            :disable="state.is_loading_data"
+            data-test="save-exam"
+            @click="handleSubmit"
+          />
+        </template>
+      </template>
+    </AppDialogShell>
   </q-dialog>
 </template>
 
@@ -130,6 +159,9 @@ import { onMounted, reactive, ref } from "vue";
 import { useDialogPluginComponent } from "quasar";
 import type { QForm } from "quasar";
 import AppSkeletonForm from "@/components/feedback/AppSkeletonForm.vue";
+import AppDialogShell from "@/components/ui/AppDialogShell.vue";
+import FormField from "@/components/ui/FormField.vue";
+import { useSheetDialog } from "@/composables/useSheetDialog";
 import { validateEmptyAndLength3 } from "@/utils/validators";
 import services from "@/services";
 import toasty from "@/utils/toast";
@@ -139,12 +171,15 @@ defineOptions({ name: "ModalExamEdit" });
 const props = defineProps<{
   title: string;
   exam_id?: string;
+  /** Só leitura: o catálogo de exames só é editável pelo usuário root. */
+  readonly?: boolean;
 }>();
 
 const emit = defineEmits([...useDialogPluginComponent.emits]);
 
 const { dialogRef, onDialogHide, onDialogOK, onDialogCancel } =
   useDialogPluginComponent();
+const { sheetProps } = useSheetDialog();
 
 const formRef = ref<QForm | null>(null);
 

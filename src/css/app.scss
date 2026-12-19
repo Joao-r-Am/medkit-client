@@ -443,3 +443,31 @@ body {
 .mk-form-grid__full {
   grid-column: 1 / -1;
 }
+
+// Telas de lista (cadastros): cabeçalho, filtros, avisos e tabela empilhados.
+.mk-list-page {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+// Aviso âmbar discreto (lista truncada, catálogo só leitura).
+.mk-notice {
+  margin: 0;
+  padding: 10px 14px;
+  font-size: 13px;
+  color: #6e500f;
+  background: #f8edd6;
+  border-radius: 10px;
+}
+
+// Texto longo numa linha só dentro de célula de tabela.
+.mk-cell-ellipsis {
+  display: block;
+  max-width: 360px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

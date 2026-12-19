@@ -90,6 +90,18 @@ export function formatDate(value?: string | Date | null): string {
   }).format(date);
 }
 
+/**
+ * Data sem hora (nascimento): usa a parte AAAA-MM-DD do texto, sem passar por
+ * fuso. `new Date("1988-03-13")` é meia-noite UTC e no Brasil viraria dia 12.
+ */
+export function formatDateOnly(value?: string | Date | null): string {
+  if (!value) return "-";
+  if (value instanceof Date) return formatDate(value);
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(value);
+  if (!match) return formatDate(value);
+  return `${match[3]}/${match[2]}/${match[1]}`;
+}
+
 export function formatTime(value?: string | Date | null): string {
   if (!value) return "-";
   const date = new Date(value);

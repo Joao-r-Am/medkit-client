@@ -1,194 +1,261 @@
 <template>
   <AppLayout title="Exames">
-    <RegistrationsList
-      ref="registrationsList"
-      title="Exames"
-      icon="fa-solid fa-microscope"
-      :columns="columns"
-      empty-message="Nenhum exame cadastrado."
-      :fetch-data="loadExams"
-    >
-      <template #header-actions>
-        <q-btn
-          unelevated
-          no-caps
-          icon="fa-solid fa-plus"
-          label="Novo Exame"
-          class="app-btn-primary"
-          data-test="create-exam"
-          @click="createExam()"
-        />
-      </template>
+    <div class="mk-list-page">
+      <PageHeader title="Exames" :subtitle="subtitle">
+        <template #actions>
+          <SoonFeature>
+            <q-btn
+              class="mk-btn-secondary"
+              icon="sym_o_download"
+              label="Exportar"
+            />
+          </SoonFeature>
+          <q-btn
+            v-if="canWrite"
+            color="primary"
+            icon="sym_o_add"
+            label="Novo exame"
+            data-test="create-exam"
+            @click="createExam"
+          />
+        </template>
+      </PageHeader>
 
-      <!-- Tags numa linha só (altura igual às outras tabelas): até 2 visíveis
-           e "+N" com o restante no tooltip. -->
-      <template #cell-tags="cellProps">
-        <span
-          v-if="tagsOf(cellProps.row).length"
-          class="exam-tags"
-          data-test="exam-tags"
-        >
-          <span
-            v-for="tag in tagsOf(cellProps.row).slice(0, VISIBLE_TAGS)"
-            :key="tag"
-            class="exam-tags__tag"
-            >{{ tag }}</span
-          >
-          <span
-            v-if="tagsOf(cellProps.row).length > VISIBLE_TAGS"
-            class="exam-tags__tag exam-tags__tag--more"
-            :aria-label="`Mais tags: ${tagsOf(cellProps.row).slice(VISIBLE_TAGS).join(', ')}`"
-          >
-            +{{ tagsOf(cellProps.row).length - VISIBLE_TAGS }}
-            <q-tooltip>
-              {{ tagsOf(cellProps.row).slice(VISIBLE_TAGS).join(", ") }}
-            </q-tooltip>
-          </span>
-        </span>
-        <template v-else>-</template>
-      </template>
+      <ListToolbar
+        :search="query.search"
+        search-placeholder="Código TUSS ou nome do exame"
+        :debounce="400"
+        :clearable="query.search !== ''"
+        @update:search="setSearch"
+        @clear="setSearch('')"
+      />
 
-      <template #cell-actions="cellProps">
-        <RowActions
-          :item-name="String(cellProps.row.name ?? '')"
-          edit-test="edit-exam"
-          @edit="editExam(cellProps.row)"
-          @remove="deleteExam(cellProps.row)"
-        />
-      </template>
-    </RegistrationsList>
+      <p v-if="!canWrite" class="mk-notice" data-test="exams-readonly">
+        O catálogo de exames é a base TUSS, mantida pela plataforma. Abra um
+        exame para ver o preparo e os detalhes.
+      </p>
+
+      <p v-if="searchCapped" class="mk-notice" data-test="exams-search-capped">
+        Mostrando os {{ EXAM_SEARCH_LIMIT }} primeiros resultados. Refine a
+        busca para achar o exame.
+      </p>
+
+      <LoadError
+        v-if="hasError"
+        message="Não foi possível carregar os exames."
+        @retry="fetchExams"
+      />
+
+      <AppTable
+        v-else
+        class="app-table-frame"
+        :loading="loading"
+        :rows="rows"
+        :columns="columns"
+        :total="total ?? undefined"
+        :no-data-label="
+          query.search ? 'Nenhum exame com essa busca.' : 'Nenhum exame ainda.'
+        "
+        @request="onRequest"
+      >
+        <template #cell-code="cellProps">
+          <span class="mk-num">{{ cellProps.row.code || "—" }}</span>
+        </template>
+
+        <template #cell-name="cellProps">
+          <strong class="mk-exams__name">{{ cellProps.row.name }}</strong>
+        </template>
+
+        <template #cell-actions="cellProps">
+          <RowActions
+            v-if="canWrite"
+            :item-name="String(cellProps.row.name ?? '')"
+            edit-test="edit-exam"
+            @edit="editExam(cellProps.row)"
+            @remove="deleteExam(cellProps.row)"
+          />
+          <q-btn
+            v-else
+            class="mk-icon-btn"
+            icon="sym_o_visibility"
+            :aria-label="`Ver ${String(cellProps.row.name ?? 'exame')}`"
+            data-test="view-exam"
+            @click="viewExam(cellProps.row)"
+          >
+            <q-tooltip>Ver detalhes</q-tooltip>
+          </q-btn>
+        </template>
+      </AppTable>
+    </div>
   </AppLayout>
 </template>
 
 <script setup lang="ts">
-import { ref } from "vue";
+import { computed, onMounted, onUnmounted, reactive, ref } from "vue";
 import { useQuasar } from "quasar";
 import type { QTableColumn } from "quasar";
 import AppLayout from "@/components/layout/AppLayout.vue";
-import RegistrationsList from "@/components/registrations/RegistrationsList.vue";
+import AppTable from "@/components/tables/AppTable.vue";
 import ModalExamEdit from "@/components/modals/ModalExamEdit.vue";
-import { confirmDelete } from "@/utils/confirm";
-import services from "@/services";
-import { invalidate, loadExams } from "@/services/queries";
-import toasty from "@/utils/toast";
+import ListToolbar from "@/components/ui/ListToolbar.vue";
+import LoadError from "@/components/ui/LoadError.vue";
+import PageHeader from "@/components/ui/PageHeader.vue";
 import RowActions from "@/components/ui/RowActions.vue";
+import SoonFeature from "@/components/ui/SoonFeature.vue";
+import { countLabel, removeRegistry } from "@/composables/useRegistryList";
+import services from "@/services";
+import { subscribe } from "@/services/clinic-lifecycle";
+import {
+  EXAM_SEARCH_LIMIT,
+  defaultExamsQuery,
+  invalidate,
+  isStaleError,
+  loadExamsPage,
+  type RegistryRow
+} from "@/services/queries";
+import { useUserStore } from "@/stores/user";
+import { isPlatformRoot } from "@/utils/roles";
 
 defineOptions({ name: "RegistrationsExamsPage" });
 
-const $q = useQuasar();
-
-const registrationsList = ref<InstanceType<typeof RegistrationsList> | null>(
-  null
-);
-
-const VISIBLE_TAGS = 2;
-
-function tagsOf(row: { tags?: unknown }): string[] {
-  return Array.isArray(row.tags) ? row.tags.map(String) : [];
-}
-
-/** Colunas curtas que não devem quebrar linha (ver AppTable). */
 const NOWRAP = {
   classes: "app-table__nowrap",
   headerClasses: "app-table__nowrap"
 };
 
 const columns: QTableColumn[] = [
-  {
-    name: "code",
-    label: "Código",
-    field: row => row.code ?? "-",
-    align: "left",
-    ...NOWRAP
-  },
-  { name: "name", label: "Nome", field: "name", align: "left" },
+  { name: "code", label: "Código", field: "code", align: "left", ...NOWRAP },
+  { name: "name", label: "Exame", field: "name", align: "left" },
   {
     name: "type",
     label: "Tipo",
-    field: row => row.type ?? "-",
+    field: row => row.type || "—",
     align: "left",
     ...NOWRAP
   },
   {
     name: "specialty",
     label: "Especialidade",
-    field: row => row.specialty ?? "-",
+    field: row => row.specialty || "—",
     align: "left"
   },
-  {
-    name: "duration_minutes",
-    label: "Duração (min)",
-    field: row => row.duration_minutes ?? "-",
-    align: "left",
-    ...NOWRAP
-  },
-  { name: "tags", label: "Tags", field: "tags", align: "left", ...NOWRAP },
-  { name: "actions", label: "", field: "actions", align: "right" }
+  { name: "actions", label: "Ações", field: "actions", align: "right" }
 ];
+
+const $q = useQuasar();
+const userStore = useUserStore();
+
+/** A API só aceita criar/editar/excluir exames do usuário root (catálogo global). */
+const canWrite = computed(() => isPlatformRoot(userStore.state.currentUser));
+
+const query = reactive(defaultExamsQuery());
+const rows = ref<RegistryRow[]>([]);
+/** null na busca: o `/selects` não devolve total, a tabela pagina localmente. */
+const total = ref<number | null>(null);
+const loading = ref(true);
+const hasError = ref(false);
+let requestSeq = 0;
+
+const searchCapped = computed(
+  () => total.value === null && rows.value.length >= EXAM_SEARCH_LIMIT
+);
+
+const subtitle = computed(() => {
+  if (loading.value || hasError.value) return "";
+  if (total.value === null) {
+    return countLabel(rows.value.length, "resultado", "resultados");
+  }
+  return `${countLabel(total.value, "exame", "exames")} no catálogo · base TUSS`;
+});
+
+async function fetchExams() {
+  const seq = ++requestSeq;
+  loading.value = true;
+  hasError.value = false;
+  try {
+    const page = await loadExamsPage({ ...query });
+    if (seq !== requestSeq) return;
+    rows.value = page.items;
+    total.value = page.total;
+  } catch (error) {
+    if (seq !== requestSeq || isStaleError(error)) return;
+    hasError.value = true;
+  } finally {
+    if (seq === requestSeq) loading.value = false;
+  }
+}
+
+function setSearch(value: string) {
+  const next = value.trim();
+  if (next === query.search) return;
+  query.search = next;
+  query.page = 1;
+  void fetchExams();
+}
+
+function onRequest(request: { page: number; rowsPerPage: number }) {
+  const changed =
+    request.page !== query.page || request.rowsPerPage !== query.limit;
+  query.page = request.page;
+  query.limit = request.rowsPerPage;
+  // Na busca a paginação é local: nada a pedir ao servidor.
+  if (changed && !query.search) void fetchExams();
+}
 
 function refresh() {
   invalidate("registrations:exams");
-  void registrationsList.value?.reload();
+  void fetchExams();
 }
 
 function openModal(props: Record<string, unknown>) {
-  $q.dialog({
-    component: ModalExamEdit,
-    componentProps: props
-  }).onOk(refresh);
+  $q.dialog({ component: ModalExamEdit, componentProps: props }).onOk(refresh);
 }
 
 function createExam() {
-  openModal({ title: "Novo Exame" });
+  openModal({ title: "Novo exame" });
 }
 
-function editExam(data: Record<string, unknown>) {
-  openModal({ title: "Editar Exame", exam_id: data.id as string });
+function editExam(row: RegistryRow) {
+  openModal({ title: "Editar exame", exam_id: String(row.id) });
 }
 
-async function deleteExam(data: Record<string, unknown>) {
-  const confirmed = await confirmDelete(
-    `Excluir o exame "${String(data.name ?? "")}"?`
-  );
-  if (!confirmed) return;
-
-  try {
-    await services.exams.destroy(String(data.id));
-    toasty.successToasty({
-      title: "Exame excluído com sucesso!",
-      msg: "Sucesso"
-    });
-    refresh();
-  } catch (err) {
-    toasty.errorToasty({ title: "Erro ao excluir exame", msg: "Erro" }, err);
-  }
+function viewExam(row: RegistryRow) {
+  openModal({
+    title: String(row.name ?? "Exame"),
+    exam_id: String(row.id),
+    readonly: true
+  });
 }
+
+async function deleteExam(row: RegistryRow) {
+  const removed = await removeRegistry({
+    question: `Excluir o exame "${String(row.name ?? "")}"?`,
+    destroy: () => services.exams.destroy(String(row.id)),
+    success: "Exame excluído com sucesso!",
+    failure: "Erro ao excluir exame",
+    cacheKey: "registrations:exams"
+  });
+  if (removed) void fetchExams();
+}
+
+let unsubscribe: (() => void) | null = null;
+
+onMounted(() => {
+  unsubscribe = subscribe(() => {
+    Object.assign(query, defaultExamsQuery());
+    void fetchExams();
+  });
+  void fetchExams();
+});
+
+onUnmounted(() => {
+  unsubscribe?.();
+});
 </script>
 
 <style scoped lang="scss">
-.exam-tags {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  white-space: nowrap;
-}
-
-.exam-tags__tag {
-  display: inline-flex;
-  align-items: center;
-  height: 22px;
-  padding: 0 8px;
-  border-radius: 999px;
-  background: #f1e9da;
-  color: #4a3b33;
-  font-size: 12px;
+.mk-exams__name {
   font-weight: 600;
-
-  &--more {
-    background: transparent;
-    border: 1px solid var(--mk-line);
-    color: var(--mk-muted);
-    cursor: default;
-  }
+  color: var(--mk-ink);
 }
 </style>

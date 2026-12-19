@@ -6,7 +6,14 @@ import ExamsPage from "@/pages/registrations/exams.vue";
 import ProfessionalsPage from "@/pages/registrations/professionals.vue";
 import ProceduresPage from "@/pages/registrations/procedures.vue";
 
-const { canMock } = vi.hoisted(() => ({ canMock: vi.fn() }));
+const { canMock, currentUser } = vi.hoisted(() => ({
+  canMock: vi.fn(),
+  currentUser: {} as Record<string, unknown>
+}));
+
+vi.mock("@/stores/user", () => ({
+  useUserStore: () => ({ state: { currentUser }, $reset: vi.fn() })
+}));
 
 vi.mock("@/stores/clinic", () => ({
   useClinicStore: () => ({
@@ -33,10 +40,15 @@ vi.mock("@/services/queries", () => ({
   prefetchRoute: vi.fn().mockResolvedValue(undefined),
   invalidate: vi.fn(),
   isStaleError: vi.fn().mockReturnValue(false),
-  loadPatients: vi.fn().mockResolvedValue([]),
-  loadExams: vi.fn().mockResolvedValue([]),
-  loadProcedures: vi.fn().mockResolvedValue([]),
-  loadProfessionals: vi.fn().mockResolvedValue([]),
+  loadPatients: vi.fn().mockResolvedValue({ items: [], truncated: false }),
+  loadExamsPage: vi.fn().mockResolvedValue({ items: [], total: 0 }),
+  defaultExamsQuery: () => ({ page: 1, limit: 10, search: "" }),
+  EXAM_SEARCH_LIMIT: 100,
+  loadProcedures: vi.fn().mockResolvedValue({ items: [], truncated: false }),
+  loadProfessionals: vi.fn().mockResolvedValue({ items: [], truncated: false }),
+  loadAllScheduleSlots: vi
+    .fn()
+    .mockResolvedValue({ items: [], truncated: false }),
   loadTodayAppointmentsCount: vi.fn().mockResolvedValue(0)
 }));
 
@@ -47,15 +59,9 @@ const AppTableStub = {
   props: ["rows", "columns", "loading"]
 };
 
-const RegistrationsListStub = {
-  template: `<div><slot name="header-actions" /><slot name="cell-actions" :row="{ id: 'r1', name: 'Item' }" /></div>`,
-  props: ["title", "icon", "columns", "emptyMessage", "fetchData"]
-};
-
 const pageStubs = {
   AppLayout: AppLayoutStub,
-  AppTable: AppTableStub,
-  RegistrationsList: RegistrationsListStub
+  AppTable: AppTableStub
 };
 
 async function mountPages() {
@@ -72,6 +78,7 @@ async function mountPages() {
 describe("permissões na UI", () => {
   beforeEach(() => {
     canMock.mockReset();
+    for (const key of Object.keys(currentUser)) delete currentUser[key];
   });
 
   it("Mostra no menu apenas os cadastros permitidos", () => {
@@ -104,6 +111,7 @@ describe("permissões na UI", () => {
 
   it("Mostra criar/editar quando a permissão de escrita existe", async () => {
     canMock.mockImplementation(code => code.endsWith(".write"));
+    currentUser.accessType = 0;
 
     const pages = await mountPages();
     const [patients, exams, procedures, professionals] = pages;
@@ -134,8 +142,9 @@ describe("permissões na UI", () => {
 
     expect(patients.find('[data-test="create-patient"]').exists()).toBe(false);
     expect(patients.find('[data-test="edit-patient"]').exists()).toBe(false);
-    expect(exams.find('[data-test="create-exam"]').exists()).toBe(true);
-    expect(exams.find('[data-test="edit-exam"]').exists()).toBe(true);
+    expect(exams.find('[data-test="create-exam"]').exists()).toBe(false);
+    expect(exams.find('[data-test="edit-exam"]').exists()).toBe(false);
+    expect(exams.find('[data-test="view-exam"]').exists()).toBe(true);
     expect(procedures.find('[data-test="create-procedure"]').exists()).toBe(
       false
     );
@@ -150,5 +159,18 @@ describe("permissões na UI", () => {
     );
 
     pages.forEach(page => page.unmount());
+  });
+
+  it("Exames: só o usuário root da plataforma altera o catálogo", async () => {
+    canMock.mockReturnValue(true);
+    currentUser.accessType = 1;
+
+    const wrapper = mount(ExamsPage, { global: { stubs: pageStubs } });
+    await flushPromises();
+
+    expect(wrapper.find('[data-test="create-exam"]').exists()).toBe(false);
+    expect(wrapper.find('[data-test="edit-exam"]').exists()).toBe(false);
+    expect(wrapper.find('[data-test="exams-readonly"]').exists()).toBe(true);
+    wrapper.unmount();
   });
 });

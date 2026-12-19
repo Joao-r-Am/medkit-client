@@ -13,6 +13,20 @@ const defaultPagination: PatientsListParams = {
 };
 
 export default {
+  /** Página da listagem com o `meta` do paginador (total, última página). */
+  getList: async ({
+    page = 1,
+    limit = 100
+  }: { page?: number; limit?: number } = {}) => {
+    const response = await httpClient.get("/patients", {
+      params: { page, limit }
+    });
+    return response.data as {
+      data: unknown[];
+      meta?: { total?: number; last_page?: number; lastPage?: number };
+    };
+  },
+
   getAll: async ({
     type,
     limit,
