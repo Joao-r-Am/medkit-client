@@ -8,7 +8,7 @@
             :options="PERIOD_OPTIONS"
             no-caps
             unelevated
-            class="mk-period-toggle"
+            class="mk-segment mk-period-toggle"
             color="transparent"
             text-color="grey-9"
             toggle-color="white"
@@ -309,7 +309,7 @@ function openAppointment(appointment?: IAppointment) {
 function openInvite() {
   $q.dialog({
     component: ModalInviteCreate,
-    componentProps: { title: "Enviar convite de agendamento" }
+    componentProps: { title: "Convite de agendamento" }
   }).onOk(() => {
     invalidate("schedulingInvites");
   });
@@ -399,25 +399,6 @@ onUnmounted(() => {
 // Sem a agenda (sem permissão), o cartão de avisos ocupa a largura toda
 .mk-home__grid > :only-child {
   grid-column: 1 / -1;
-}
-
-.mk-period-toggle {
-  padding: 4px;
-  gap: 4px;
-  border: 1px solid var(--mk-line);
-  border-radius: 12px;
-  background: var(--mk-sand);
-
-  :deep(.q-btn) {
-    min-height: 36px;
-    padding: 0 14px;
-    border-radius: 9px !important;
-    font-weight: 600;
-  }
-
-  :deep(.q-btn.bg-white) {
-    box-shadow: 0 1px 2px rgba(34, 26, 21, 0.08);
-  }
 }
 
 @media (max-width: 1100px) {

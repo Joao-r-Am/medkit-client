@@ -1,271 +1,560 @@
 <template>
-  <AppLayout title="Agendamentos" :fit="activeTab !== 'tabela'">
-    <div
-      class="app-page-content app-page-content--wide col flex column remove-margin"
-    >
-      <!--
-        Título + ações com flex gap (não os gutters do Quasar: gap cria espaço
-        real, sem margem negativa nem padding dentro do q-btn).
-        Desktop (≥1024px): barra de filtros logo abaixo do título e os 2
-        botões sempre visíveis embaixo dela, alinhados à direita.
-        Mobile (<1024px): tudo num menu só (⋮) — devolve ~150px de altura
-        para o calendário e a agenda semanal ocuparem a tela.
-      -->
-      <div class="page-header">
-        <q-btn-dropdown
-          v-if="isMobile"
-          ref="actionsMenuRef"
-          class="w-100"
-          flat
-          dense
-          label="Ações e filtros"
-          icon="fa-solid fa-gear"
-          toggle-aria-label="Ações e filtros"
-          content-class="app-appointments-menu"
-        >
-          <q-list>
-            <q-item v-close-popup clickable @click="createAppointment()">
-              <q-item-section avatar>
-                <q-icon name="fa-solid fa-plus" size="sm" />
-              </q-item-section>
-              <q-item-section>Novo Agendamento</q-item-section>
-            </q-item>
-            <q-item v-close-popup clickable @click="openInviteModal()">
-              <q-item-section avatar>
-                <q-icon name="fa-solid fa-link" size="sm" />
-              </q-item-section>
-              <q-item-section>Enviar Convite</q-item-section>
-            </q-item>
-          </q-list>
+  <AppLayout title="Agendamentos" :fit="view !== 'tabela'">
+    <div class="mk-agenda">
+      <PageHeader title="Agendamentos" :subtitle="subtitle">
+        <template #actions>
+          <q-btn
+            v-if="can('scheduling_invites.write')"
+            class="mk-btn-secondary"
+            icon="sym_o_link"
+            label="Enviar convite"
+            data-test="agenda-invite"
+            @click="openInviteModal"
+          />
+          <q-btn
+            v-if="canWrite"
+            color="primary"
+            icon="sym_o_add"
+            label="Novo agendamento"
+            data-test="agenda-new"
+            @click="createAppointment"
+          />
+        </template>
+      </PageHeader>
 
-          <q-separator />
-
-          <div class="q-pa-md">
-            <FilterBar
-              embedded
-              @apply="menuApplyFilters"
-              @reset="menuResetFilters"
-            >
-              <FilterDoctor
-                v-model="selectedProfessionalIds"
-                :professionals="professionals"
-              />
-              <FilterDateRange v-model="dateRange" />
-            </FilterBar>
-          </div>
-        </q-btn-dropdown>
+      <div class="mk-agenda__bar">
+        <q-btn-toggle
+          :model-value="view"
+          :options="VIEW_OPTIONS"
+          no-caps
+          unelevated
+          class="mk-segment mk-agenda__views"
+          color="transparent"
+          text-color="grey-9"
+          toggle-color="white"
+          toggle-text-color="dark"
+          aria-label="Visualização da agenda"
+          data-test="agenda-view"
+          @update:model-value="setView"
+        />
+        <q-btn
+          v-if="compact"
+          class="mk-btn-secondary"
+          icon="sym_o_tune"
+          :label="filtersButtonLabel"
+          data-test="agenda-filters-open"
+          @click="filtersOpen = true"
+        />
       </div>
 
-      <FilterBar v-if="!isMobile" @apply="applyFilters" @reset="resetFilters">
+      <ListToolbar
+        v-model:search="search"
+        search-placeholder="Buscar paciente"
+        :chips="compact ? [] : STATUS_CHIPS"
+        :chip="status"
+        chips-label="Status"
+        :clearable="!compact && hasFilters"
+        @update:chip="value => (status = value)"
+        @clear="clearFilters"
+      >
+        <template v-if="!compact">
+          <FilterDoctor
+            v-model="professionalIds"
+            class="mk-agenda__doctor"
+            :professionals="professionals"
+          />
+          <FilterDateRange
+            v-if="view === 'tabela'"
+            class="mk-agenda__dates"
+            :model-value="dateRange"
+            @update:model-value="setDateRange"
+          />
+        </template>
+      </ListToolbar>
+
+      <p
+        v-if="view === 'tabela' && !loading.tabela && !hasError"
+        class="mk-agenda__summary"
+        data-test="agenda-summary"
+      >
+        {{ tableSummary }}
+      </p>
+
+      <p
+        v-if="truncated"
+        class="mk-agenda__notice"
+        data-test="agenda-truncated"
+      >
+        Período com muitos agendamentos: só os 3.000 primeiros aparecem. Reduza
+        o período ou filtre por profissional.
+      </p>
+
+      <div v-if="hasError" class="mk-agenda__error" data-test="agenda-error">
+        <q-icon name="sym_o_error" size="28px" />
+        <p>Não foi possível carregar os agendamentos.</p>
+        <q-btn
+          class="mk-btn-secondary"
+          label="Tentar de novo"
+          @click="reload"
+        />
+      </div>
+
+      <div v-else class="mk-agenda__panel">
+        <AppointmentsTable
+          v-show="view === 'tabela'"
+          :loading="loading.tabela"
+          :appointments="tableRows"
+          :can-write="canWrite"
+          @edit="editAppointment"
+          @remove="deleteAppointment"
+        />
+
+        <!--
+          Calendário e Semana só montam na primeira visita (v-if) e depois
+          ficam vivos (v-show): guardam o mês/semana em que o usuário está.
+        -->
+        <AppointmentCalendar
+          v-if="visited.calendario"
+          v-show="view === 'calendario'"
+          :appointments="calendarRows"
+          :slots="calendarSlots"
+          :professionals="professionals"
+          :can-write="canWrite"
+          @edit="editAppointment"
+          @remove="deleteAppointment"
+          @create-for-date="createForDate"
+          @create-from-slot="createFromSlot"
+          @month-change="onMonthChange"
+        />
+
+        <WeeklyAgenda
+          v-if="visited.semana"
+          v-show="view === 'semana'"
+          :appointments="weekRows"
+          :can-write="canWrite"
+          @edit="editAppointment"
+          @remove="deleteAppointment"
+          @create="createForWeekDay"
+          @week-change="onWeekChange"
+        />
+      </div>
+    </div>
+
+    <!-- Celular: filtros numa folha de baixo -->
+    <q-dialog v-model="filtersOpen" position="bottom" full-width>
+      <div class="mk-agenda__sheet" data-test="agenda-filters-sheet">
+        <div class="mk-agenda__sheet-head">
+          <h2>Filtros</h2>
+          <q-btn
+            flat
+            round
+            class="mk-icon-btn"
+            icon="sym_o_close"
+            aria-label="Fechar filtros"
+            @click="filtersOpen = false"
+          />
+        </div>
         <FilterDoctor
-          v-model="selectedProfessionalIds"
+          v-model="professionalIds"
           :professionals="professionals"
         />
-        <FilterDateRange v-model="dateRange" />
-      </FilterBar>
-
-      <div v-if="!isMobile" class="page-header__actions">
-        <q-btn
-          unelevated
-          no-caps
-          icon="fa-solid fa-plus"
-          label="Novo Agendamento"
-          class="app-btn-primary"
-          @click="createAppointment()"
+        <FilterDateRange
+          v-if="view === 'tabela'"
+          :model-value="dateRange"
+          @update:model-value="setDateRange"
         />
-        <q-btn
-          unelevated
-          no-caps
-          outline
-          color="dark"
-          icon="fa-solid fa-link"
-          label="Enviar Convite"
-          @click="openInviteModal()"
-        />
+        <div class="mk-agenda__sheet-chips" role="group" aria-label="Status">
+          <button
+            v-for="chip in STATUS_CHIPS"
+            :key="chip.value"
+            type="button"
+            class="mk-chip"
+            :class="{ 'mk-chip--active': chip.value === status }"
+            :aria-pressed="chip.value === status"
+            @click="status = chip.value"
+          >
+            {{ chip.label }}
+          </button>
+        </div>
+        <div class="mk-agenda__sheet-actions">
+          <q-btn
+            flat
+            color="primary"
+            label="Limpar filtros"
+            :disable="!hasFilters"
+            @click="clearFilters"
+          />
+          <q-btn
+            color="primary"
+            label="Ver agenda"
+            @click="filtersOpen = false"
+          />
+        </div>
       </div>
-
-      <q-tabs
-        :model-value="activeTab"
-        no-caps
-        inline-label
-        align="left"
-        active-color="primary"
-        indicator-color="primary"
-        class="text-grey-6 q-mb-md"
-        @update:model-value="switchTab"
-      >
-        <q-tab name="tabela" icon="fa-solid fa-list" label="Tabela" />
-        <q-tab
-          name="calendario"
-          icon="fa-solid fa-calendar-days"
-          label="Calendário"
-        />
-        <q-tab name="semana" icon="fa-solid fa-table-columns" label="Semana" />
-      </q-tabs>
-
-      <div v-if="hasError" class="col column items-center justify-center">
-        <i class="fa-solid fa-triangle-exclamation text-h4 text-red-300"></i>
-        <p class="text-caption text-grey-6 q-mt-sm">
-          Erro ao carregar os agendamentos. Tente novamente.
-        </p>
-      </div>
-      <q-tab-panels
-        v-else
-        v-model="activeTab"
-        keep-alive
-        class="bg-transparent q-pa-none col"
-      >
-        <q-tab-panel name="tabela" class="q-pa-none">
-          <AppointmentsTable
-            :loading="loadingTabs.tabela"
-            :appointments="tableAppointments"
-            @edit="editAppointment"
-            @remove="deleteAppointment"
-          />
-        </q-tab-panel>
-        <q-tab-panel name="calendario" class="q-pa-none">
-          <!--
-            v-show e não v-if: o painel fica em keep-alive e o componente tem
-            estado interno (data selecionada); remontar a cada troca de aba
-            perderia a posição do usuário.
-          -->
-          <AppointmentCalendar
-            v-show="!loadingTabs.calendario"
-            :appointments="calendarAppointments"
-            :slots="filteredSlots"
-            :professionals="professionals"
-            @edit="editAppointment"
-            @remove="deleteAppointment"
-            @create-for-date="createForDate"
-            @create-from-slot="createFromSlot"
-          />
-          <AppSkeletonPanel v-if="loadingTabs.calendario" />
-        </q-tab-panel>
-        <q-tab-panel name="semana" class="q-pa-none w-100">
-          <WeeklyAgenda
-            v-show="!loadingTabs.semana"
-            :appointments="weeklyAppointments"
-            @edit="editAppointment"
-            @remove="deleteAppointment"
-            @create="createForWeekDay"
-            @week-change="onWeekChange"
-          />
-          <AppSkeletonPanel v-if="loadingTabs.semana" />
-        </q-tab-panel>
-      </q-tab-panels>
-    </div>
+    </q-dialog>
   </AppLayout>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, reactive, ref } from "vue";
+import { computed, onMounted, onUnmounted, reactive, ref, watch } from "vue";
 import { useQuasar } from "quasar";
+import { useRoute, useRouter } from "vue-router";
 import AppLayout from "@/components/layout/AppLayout.vue";
-import AppointmentsTable from "@/components/tables/AppointmentsTable.vue";
-import WeeklyAgenda from "@/components/weekly/WeeklyAgenda.vue";
 import AppointmentCalendar, {
   type CalendarAppointment,
   type CalendarProfessional,
   type CalendarSlot
 } from "@/components/calendar/AppointmentCalendar.vue";
+import FilterDateRange from "@/components/filters/FilterDateRange.vue";
+import FilterDoctor from "@/components/filters/FilterDoctor.vue";
 import ModalAppointmentEdit from "@/components/modals/ModalAppointmentEdit.vue";
 import ModalInviteCreate from "@/components/modals/ModalInviteCreate.vue";
-import FilterBar from "@/components/filters/FilterBar.vue";
-import FilterDoctor from "@/components/filters/FilterDoctor.vue";
-import FilterDateRange from "@/components/filters/FilterDateRange.vue";
-import AppSkeletonPanel from "@/components/feedback/AppSkeletonPanel.vue";
-import { confirmDelete } from "@/utils/confirm";
-import { getWeekRange } from "@/utils/date";
-import type { WeekRange } from "@/utils/date";
+import AppointmentsTable from "@/components/tables/AppointmentsTable.vue";
+import ListToolbar, { type ToolbarChip } from "@/components/ui/ListToolbar.vue";
+import PageHeader from "@/components/ui/PageHeader.vue";
+import WeeklyAgenda from "@/components/weekly/WeeklyAgenda.vue";
+import { useCompact } from "@/composables/useCompact";
+import { useSession } from "@/composables/useSession";
 import services from "@/services";
 import { subscribe } from "@/services/clinic-lifecycle";
 import {
-  defaultAppointmentFilters,
+  dateKeysToRange,
+  defaultAgendaQuery,
   invalidate,
   isStaleError,
-  loadAppointmentsPage,
-  loadCalendarData,
+  loadAgenda,
   loadProfessionalOptions,
   loadScheduleSlots,
-  loadTableData,
-  loadWeeklyData
+  type AgendaQuery
 } from "@/services/queries";
+import { confirmDelete } from "@/utils/confirm";
+import { toDateKey, type WeekRange } from "@/utils/date";
+import { plural } from "@/utils/format";
 import toasty from "@/utils/toast";
 
+defineOptions({ name: "AppointmentsPage" });
+
+type View = "tabela" | "calendario" | "semana";
+type Range = { from: Date; to: Date };
+
+const VIEW_OPTIONS: { label: string; value: View }[] = [
+  { label: "Tabela", value: "tabela" },
+  { label: "Calendário", value: "calendario" },
+  { label: "Semana", value: "semana" }
+];
+
+const STATUS_CHIPS: ToolbarChip[] = [
+  { label: "Todos", value: "" },
+  { label: "Agendado", value: "SCHEDULED" },
+  { label: "Confirmado", value: "CONFIRMED" },
+  { label: "Concluído", value: "COMPLETED" },
+  { label: "Cancelado", value: "CANCELLED" }
+];
+
 const $q = useQuasar();
+const route = useRoute();
+const router = useRouter();
+const compact = useCompact();
+const { can } = useSession();
 
-// Corte único md (1024px): abaixo dele ações + filtros moram no menu ⋮.
-const isMobile = computed(() => $q.screen.lt.md);
+const canWrite = computed(() => can("appointments.write"));
 
-// Ref do menu ⋮ (só existe no mobile) para fechar após Aplicar/Limpar.
-const actionsMenuRef = ref<{ hide: () => void } | null>(null);
+// ------------------------------------------------------------------
+// Vista (na URL: `?view=calendario`)
+// ------------------------------------------------------------------
 
-type Tab = "tabela" | "calendario" | "semana";
+function parseView(value: unknown): View {
+  return value === "calendario" || value === "semana" ? value : "tabela";
+}
 
-// `activeTab` é a aba visível e troca no clique; `loadingTabs` mostra o
-// skeleton do painel enquanto os dados daquela aba chegam.
-const activeTab = ref<Tab>("tabela");
-const loadingTabs = reactive<Record<Tab, boolean>>({
+const view = ref<View>(parseView(route.query?.view));
+const visited = reactive<Record<View, boolean>>({
+  tabela: true,
+  calendario: view.value === "calendario",
+  semana: view.value === "semana"
+});
+
+function setView(next: View) {
+  if (next === view.value) return;
+  view.value = next;
+  visited[next] = true;
+  void router.replace({
+    query: { ...route.query, view: next === "tabela" ? undefined : next }
+  });
+}
+
+// ------------------------------------------------------------------
+// Filtros: profissional e período vão para a API; busca e status são
+// locais (a API não filtra por eles) e valem para as três vistas.
+// ------------------------------------------------------------------
+
+function defaultDateRange() {
+  const { from, to } = defaultAgendaQuery();
+  return { from: toDateKey(from), to: toDateKey(to) };
+}
+
+const search = ref("");
+const status = ref("");
+const professionalIds = ref<string[]>([]);
+const dateRange = ref<{ from: string | undefined; to: string | undefined }>(
+  defaultDateRange()
+);
+const filtersOpen = ref(false);
+
+const isDefaultRange = computed(() => {
+  const initial = defaultDateRange();
+  return (
+    dateRange.value.from === initial.from && dateRange.value.to === initial.to
+  );
+});
+
+const activeFilterCount = computed(
+  () =>
+    (search.value.trim() ? 1 : 0) +
+    (status.value ? 1 : 0) +
+    (professionalIds.value.length ? 1 : 0) +
+    (view.value === "tabela" && !isDefaultRange.value ? 1 : 0)
+);
+
+const hasFilters = computed(() => activeFilterCount.value > 0);
+
+const filtersButtonLabel = computed(() =>
+  activeFilterCount.value ? `Filtros (${activeFilterCount.value})` : "Filtros"
+);
+
+function setDateRange(range: {
+  from: string | undefined;
+  to: string | undefined;
+}) {
+  // Só busca com o período completo; "De" sozinho espera o "Até".
+  dateRange.value = range;
+}
+
+function clearFilters() {
+  search.value = "";
+  status.value = "";
+  professionalIds.value = [];
+  dateRange.value = defaultDateRange();
+}
+
+function normalize(text: string): string {
+  return text
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase();
+}
+
+function applyLocalFilters(
+  items: CalendarAppointment[]
+): CalendarAppointment[] {
+  const term = normalize(search.value.trim());
+  return items.filter(item => {
+    if (
+      status.value &&
+      String(item.status ?? "").toUpperCase() !== status.value
+    ) {
+      return false;
+    }
+    return !term || normalize(item.patient?.name ?? "").includes(term);
+  });
+}
+
+// ------------------------------------------------------------------
+// Dados
+// ------------------------------------------------------------------
+
+const professionals = ref<CalendarProfessional[]>([]);
+const slots = ref<CalendarSlot[]>([]);
+const results = reactive<Record<View, CalendarAppointment[]>>({
+  tabela: [],
+  calendario: [],
+  semana: []
+});
+const truncatedBy = reactive<Record<View, boolean>>({
+  tabela: false,
+  calendario: false,
+  semana: false
+});
+const loading = reactive<Record<View, boolean>>({
   tabela: true,
   calendario: true,
   semana: true
 });
 const hasError = ref(false);
-const tableAppointments = ref<CalendarAppointment[]>([]);
-const calendarAppointments = ref<CalendarAppointment[]>([]);
-const weeklyAppointments = ref<CalendarAppointment[]>([]);
-const weeklyRange = ref<WeekRange>(getWeekRange());
-const slots = ref<CalendarSlot[]>([]);
-const professionals = ref<CalendarProfessional[]>([]);
-const selectedProfessionalIds = ref<string[]>([]);
-const dateRange = ref<{ from: string | undefined; to: string | undefined }>({
-  from: undefined,
-  to: undefined
+
+const monthRange = ref<Range | null>(null);
+const weekRange = ref<WeekRange | null>(null);
+
+const tableRange = computed<Range>(() => {
+  const { from, to } = dateRange.value;
+  if (from && to) return dateKeysToRange(from, to);
+  const fallback = defaultAgendaQuery();
+  return { from: fallback.from, to: fallback.to };
 });
 
-const filteredSlots = computed(() => {
-  if (selectedProfessionalIds.value.length === 0) return slots.value;
-  return slots.value.filter(slot =>
-    selectedProfessionalIds.value.includes(slot.professionalId ?? "")
-  );
-});
-
-function currentFilters() {
-  const defaults = defaultAppointmentFilters();
-
-  return {
-    professionalIds: selectedProfessionalIds.value,
-    dateFrom: dateRange.value.from ?? defaults.dateFrom,
-    dateTo: dateRange.value.to ?? defaults.dateTo
-  };
+function queryFor(target: View): AgendaQuery | null {
+  const range =
+    target === "tabela"
+      ? tableRange.value
+      : target === "calendario"
+        ? monthRange.value
+        : weekRange.value;
+  if (!range) return null;
+  return { professionalIds: professionalIds.value, ...range };
 }
 
-const TAB_ERROR = { title: "Não foi possível carregar a aba" };
-const WEEK_ERROR = { title: "Não foi possível carregar a semana" };
+// Ordem de chegada: descarta a resposta de um filtro/período já trocado.
+const requestSeq: Record<View, number> = {
+  tabela: 0,
+  calendario: 0,
+  semana: 0
+};
+
+async function fetchView(target: View) {
+  const query = queryFor(target);
+  if (!query) return;
+  const seq = ++requestSeq[target];
+  loading[target] = true;
+  try {
+    const result = await loadAgenda(query);
+    if (seq !== requestSeq[target]) return;
+    results[target] = result.items;
+    truncatedBy[target] = result.truncated;
+  } catch (error) {
+    if (isStaleError(error) || seq !== requestSeq[target]) return;
+    hasError.value = true;
+  } finally {
+    if (seq === requestSeq[target]) loading[target] = false;
+  }
+}
+
+async function loadSupportData() {
+  try {
+    const [professionalList, slotList] = await Promise.all([
+      loadProfessionalOptions(),
+      loadScheduleSlots()
+    ]);
+    professionals.value = professionalList ?? [];
+    slots.value = slotList ?? [];
+  } catch (error) {
+    if (isStaleError(error)) return;
+    toasty.errorToasty(
+      { title: "Não foi possível carregar os profissionais" },
+      error
+    );
+  }
+}
+
+function fetchVisited() {
+  hasError.value = false;
+  for (const target of ["tabela", "calendario", "semana"] as View[]) {
+    if (visited[target]) void fetchView(target);
+  }
+}
+
+function reload() {
+  invalidate("appointments");
+  fetchVisited();
+}
+
+function onMonthChange(range: Range) {
+  monthRange.value = range;
+  void fetchView("calendario");
+}
+
+function onWeekChange(range: WeekRange) {
+  weekRange.value = range;
+  void fetchView("semana");
+}
+
+watch(professionalIds, fetchVisited, { deep: true });
+
+watch(
+  () => [dateRange.value.from, dateRange.value.to],
+  ([from, to]) => {
+    if (from && to) void fetchView("tabela");
+  }
+);
+
+const tableRows = computed(() => applyLocalFilters(results.tabela));
+const calendarRows = computed(() => applyLocalFilters(results.calendario));
+const weekRows = computed(() => applyLocalFilters(results.semana));
+
+const calendarSlots = computed(() =>
+  professionalIds.value.length === 0
+    ? slots.value
+    : slots.value.filter(slot =>
+        professionalIds.value.includes(slot.professionalId ?? "")
+      )
+);
+
+const truncated = computed(() => truncatedBy[view.value]);
+
+// ------------------------------------------------------------------
+// Textos
+// ------------------------------------------------------------------
+
+const monthFormat = new Intl.DateTimeFormat("pt-BR", { month: "long" });
+
+/** "entre 14 e 20 de dezembro" / "entre 28 de dezembro e 3 de janeiro" */
+function rangeText({ from, to }: Range): string {
+  const end = `${to.getDate()} de ${monthFormat.format(to)}`;
+  if (toDateKey(from) === toDateKey(to)) return `em ${end}`;
+  const sameMonth =
+    from.getMonth() === to.getMonth() &&
+    from.getFullYear() === to.getFullYear();
+  const start = sameMonth
+    ? `${from.getDate()}`
+    : `${from.getDate()} de ${monthFormat.format(from)}`;
+  const year =
+    from.getFullYear() !== to.getFullYear() ? ` de ${to.getFullYear()}` : "";
+  return `entre ${start} e ${end}${year}`;
+}
+
+const tableSummary = computed(
+  () =>
+    `${plural(tableRows.value.length, "agendamento", "agendamentos")} ${rangeText(tableRange.value)}`
+);
+
+const subtitle = computed(() =>
+  view.value === "tabela"
+    ? "Todos os atendimentos da clínica, com filtros por profissional, período e status."
+    : view.value === "calendario"
+      ? "O mês inteiro de relance. Escolha um dia para ver a agenda dele."
+      : "A semana por horário. Clique num espaço vazio para agendar."
+);
+
+// ------------------------------------------------------------------
+// Ações
+// ------------------------------------------------------------------
+
+function afterSave() {
+  invalidate("appointments");
+  invalidate("scheduleSlots");
+  fetchVisited();
+  void loadSupportData();
+}
 
 function openAppointmentModal(props: Record<string, unknown>) {
-  $q.dialog({
-    component: ModalAppointmentEdit,
-    componentProps: props
-  }).onOk(() => {
-    refetchAll();
-  });
+  $q.dialog({ component: ModalAppointmentEdit, componentProps: props }).onOk(
+    afterSave
+  );
 }
 
 function createAppointment() {
-  openAppointmentModal({ title: "Novo Agendamento" });
+  openAppointmentModal({ title: "Novo agendamento" });
 }
 
 function openInviteModal() {
   $q.dialog({
     component: ModalInviteCreate,
-    componentProps: { title: "Enviar convite de agendamento" }
-  }).onOk(() => undefined);
+    componentProps: { title: "Convite de agendamento" }
+  }).onOk(() => invalidate("schedulingInvites"));
 }
 
 function createForDate(date: Date) {
   openAppointmentModal({
-    title: "Novo Agendamento",
+    title: "Novo agendamento",
     prefill: { date: date.toISOString() }
   });
 }
@@ -281,24 +570,27 @@ function createForWeekDay(data: {
   }
   const end = new Date(date.getTime() + 30 * 60000);
   openAppointmentModal({
-    title: "Novo Agendamento",
+    title: "Novo agendamento",
     prefill: {
       date: date.toISOString(),
       start_time: date.toISOString(),
-      end_time: end.toISOString()
+      end_time: end.toISOString(),
+      ...(professionalIds.value.length === 1
+        ? { professional_id: professionalIds.value[0] }
+        : {})
     }
   });
 }
 
-function createFromSlot(slot: Record<string, unknown>) {
+function createFromSlot(slot: CalendarSlot) {
   openAppointmentModal({
-    title: "Novo Agendamento",
+    title: "Novo agendamento",
     prefill: {
-      date: slot.startTime as string,
-      start_time: slot.startTime as string,
-      end_time: slot.endTime as string,
-      professional_id: slot.professionalId as string,
-      schedule_slot_id: slot.id as string
+      date: String(slot.startTime ?? ""),
+      start_time: String(slot.startTime ?? ""),
+      end_time: String(slot.endTime ?? ""),
+      professional_id: slot.professionalId ?? "",
+      schedule_slot_id: slot.id
     }
   });
 }
@@ -306,7 +598,7 @@ function createFromSlot(slot: Record<string, unknown>) {
 function editAppointment(data: CalendarAppointment | Record<string, unknown>) {
   openAppointmentModal({
     appointment_id: String(data.id),
-    title: "Editar Agendamento"
+    title: "Editar agendamento"
   });
 }
 
@@ -318,11 +610,8 @@ async function deleteAppointment(
 
   try {
     await services.appointments.destroy(String(data.id));
-    toasty.successToasty({
-      title: "Agendamento excluído com sucesso!",
-      msg: "Sucesso"
-    });
-    refetchAll();
+    toasty.successToasty({ title: "Agendamento excluído", msg: "Sucesso" });
+    afterSave();
   } catch (err) {
     toasty.errorToasty(
       { title: "Erro ao excluir agendamento", msg: "Erro" },
@@ -331,158 +620,28 @@ async function deleteAppointment(
   }
 }
 
-// Os fetchers propagam erro; quem trata é o chamador (tela inteira na carga
-// inicial, aviso pontual numa troca de aba).
+// ------------------------------------------------------------------
+// Ciclo de vida
+// ------------------------------------------------------------------
 
-async function fetchCalendarData() {
-  calendarAppointments.value = (await loadCalendarData(currentFilters())) ?? [];
-}
-
-/*
- * Navegação de semana: o WeeklyAgenda emite `weekChange` também no mount, então
- * este handler NÃO pode mexer em `loadingTabs.semana` — trocar o flag desmonta
- * o componente (v-if), que ao remontar emite de novo, em loop infinito. O dado
- * antigo permanece na tela e a barra do topo acompanha o download.
- */
-function onWeekChange(range: WeekRange) {
-  weeklyRange.value = range;
-  void fetchWeeklyData(range).catch(error => {
-    if (isStaleError(error)) return;
-    toasty.errorToasty(WEEK_ERROR, error);
-  });
-}
-
-async function fetchWeeklyData(range: WeekRange) {
-  const appointmentsData = await loadWeeklyData(
-    selectedProfessionalIds.value,
-    range
-  );
-
-  // Descarta a resposta de uma semana que o usuário já navegou para trás.
-  if (weeklyRange.value.from.getTime() === range.from.getTime()) {
-    weeklyAppointments.value = appointmentsData ?? [];
-  }
-}
-
-async function fetchTableData() {
-  tableAppointments.value = (await loadTableData(currentFilters())) ?? [];
-}
-
-async function loadSupportData() {
-  const [slotsData, professionalsData] = await Promise.all([
-    loadScheduleSlots(),
-    loadProfessionalOptions()
-  ]);
-
-  slots.value = slotsData ?? [];
-  professionals.value = professionalsData ?? [];
-}
-
-async function fetchAppointments() {
-  hasError.value = false;
-
-  try {
-    // Dispara as 5 queries de uma vez; as chamadas abaixo só leem o cache
-    // e distribuem o resultado nos refs de cada aba.
-    await loadAppointmentsPage(currentFilters(), weeklyRange.value);
-
-    await Promise.all([
-      fetchCalendarData(),
-      fetchTableData(),
-      fetchWeeklyData(weeklyRange.value),
-      loadSupportData()
-    ]);
-  } catch (error) {
-    if (isStaleError(error)) return;
-    hasError.value = true;
-  } finally {
-    loadingTabs.tabela = false;
-    loadingTabs.calendario = false;
-    loadingTabs.semana = false;
-  }
-}
-
-function refetchAll() {
-  invalidate("appointments");
-
-  // allSettled: uma falha isolada não pode derrubar as outras três abas, e o
-  // erro da aba Semanal tem tratamento próprio em fetchWeeklyData.
-  void Promise.allSettled([
-    fetchCalendarData(),
-    fetchTableData(),
-    fetchWeeklyData(weeklyRange.value)
-  ]);
-}
-
-function applyFilters() {
-  refetchAll();
-}
-
-/** Estado local da página: na troca de clínica nada do tenant anterior fica. */
-function resetLocalState() {
-  selectedProfessionalIds.value = [];
-  const { dateFrom, dateTo } = defaultAppointmentFilters();
-  dateRange.value = { from: dateFrom, to: dateTo };
-  weeklyRange.value = getWeekRange();
-  activeTab.value = "tabela";
-  hasError.value = false;
-}
-
-function resetFilters() {
-  resetLocalState();
-  refetchAll();
-}
-
-// Aplicar/Limpar dentro do menu mobile: mesma ação da barra, mas fecha o
-// menu em seguida para o usuário ver o resultado na agenda.
-function menuApplyFilters() {
-  applyFilters();
-  actionsMenuRef.value?.hide();
-}
-
-function menuResetFilters() {
-  resetFilters();
-  actionsMenuRef.value?.hide();
-}
-
-/*
- * Carregadores por aba: buscam E distribuem o resultado nos refs da página,
- * para que a troca imediata mostre o dado fresco assim que o skeleton some.
- */
-const TAB_LOADERS: Record<Tab, () => Promise<unknown>> = {
-  tabela: fetchTableData,
-  calendario: () => Promise.all([fetchCalendarData(), loadSupportData()]),
-  semana: () => fetchWeeklyData(weeklyRange.value)
-};
-
-/*
- * Troca de aba imediata: o painel novo aparece na hora com o skeleton e a
- * barra do topo acompanha o download — mesmo padrão da navegação entre
- * páginas (src/utils/navigate.ts). Falha mostra o aviso e revela o painel
- * com o dado que houver.
- */
-async function switchTab(next: Tab) {
-  if (next === activeTab.value) return;
-
-  activeTab.value = next;
-  loadingTabs[next] = true;
-
-  try {
-    await TAB_LOADERS[next]();
-  } catch (error) {
-    if (isStaleError(error)) return;
-    toasty.errorToasty(TAB_ERROR, error);
-  } finally {
-    loadingTabs[next] = false;
-  }
+/** Troca de clínica: nada do tenant anterior fica na tela. */
+function resetForClinic() {
+  clearFilters();
+  results.tabela = [];
+  results.calendario = [];
+  results.semana = [];
+  professionals.value = [];
+  slots.value = [];
+  fetchVisited();
+  void loadSupportData();
 }
 
 let unsubscribe: (() => void) | null = null;
 
 onMounted(() => {
-  unsubscribe = subscribe(resetLocalState);
-  resetLocalState();
-  void fetchAppointments();
+  unsubscribe = subscribe(resetForClinic);
+  void fetchView("tabela");
+  void loadSupportData();
 });
 
 onUnmounted(() => {
@@ -491,42 +650,128 @@ onUnmounted(() => {
 </script>
 
 <style scoped lang="scss">
-// Título + ações: flex com gap (espaço real, sem margem negativa de gutter)
-.page-header {
+.mk-agenda {
   display: flex;
-  flex-wrap: wrap;
+  flex: 1;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 0;
+}
+
+.mk-agenda__bar {
+  display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin-bottom: 16px;
 }
 
-// Ações abaixo da FilterBar: linha própria, encostadas à direita
-.page-header__actions {
+.mk-agenda__doctor {
+  min-width: 240px;
+}
+
+.mk-agenda__dates {
+  min-width: 300px;
+}
+
+.mk-agenda__summary {
+  margin: -4px 0 0;
+  font-size: 14px;
+  color: var(--mk-graphite);
+}
+
+.mk-agenda__notice {
+  margin: 0;
+  padding: 10px 14px;
+  font-size: 13px;
+  color: #6e500f;
+  background: #f8edd6;
+  border-radius: 10px;
+}
+
+.mk-agenda__error {
   display: flex;
-  justify-content: flex-end;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
   gap: 8px;
-  margin: 16px 0;
+  padding: 48px 16px;
+  color: var(--mk-tile);
+
+  p {
+    margin: 0;
+    color: var(--mk-graphite);
+  }
 }
 
-// O painel ativo preenche a área restante. No calendário e na semana a
-// página fica presa na altura da janela (AppLayout `fit`) e o scroll fica
-// dentro do componente; na tabela a página cresce e rola normalmente.
-:deep(.q-tab-panels) {
+// Calendário e Semana ocupam a altura restante (AppLayout `fit`); a Tabela
+// cresce e a página rola normalmente.
+.mk-agenda__panel {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+
+  > * {
+    flex: 1;
+    min-height: 0;
+  }
+}
+
+.mk-agenda__sheet {
   display: flex;
   flex-direction: column;
+  gap: 14px;
+  padding: 18px 20px 24px;
+  background: #fff;
+  border-radius: 20px 20px 0 0;
 }
 
-// Em telas desktop baixas os componentes crescem até seu min-height e o
-// painel da aba rola (overflow-y) — título, filtros e tabs continuam fixos.
-:deep(.q-tab-panel) {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  overflow-x: hidden;
+.mk-agenda__sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  h2 {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--mk-ink);
+  }
 }
 
-.remove-margin {
-  margin: 0 !important;
+.mk-agenda__sheet-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.mk-agenda__sheet-actions {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+@media (max-width: 899.98px) {
+  .mk-agenda {
+    gap: 12px;
+  }
+
+  .mk-agenda__views {
+    flex: 1;
+
+    :deep(.q-btn) {
+      flex: 1 1 0;
+      padding: 0 8px;
+    }
+  }
+
+  :deep(.mk-page-header__actions) {
+    width: 100%;
+
+    > .q-btn {
+      flex: 1 1 0;
+    }
+  }
 }
 </style>

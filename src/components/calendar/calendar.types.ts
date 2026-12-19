@@ -6,7 +6,7 @@ export type CalendarAppointment = {
   startTime?: string | Date;
   endTime?: string | Date;
   status?: string;
-  patient?: { name?: string } | null;
+  patient?: { name?: string; phone?: string } | null;
   professional?: { id?: string; name?: string } | null;
   exam?: { name?: string } | null;
   procedure?: { name?: string } | null;
@@ -18,7 +18,7 @@ export type CalendarSlot = {
   startTime?: string | Date;
   endTime?: string | Date;
   status?: string;
-  appointments?: { deletedAt?: string | null }[];
+  appointments?: { deletedAt?: string | null; status?: string | null }[];
 };
 
 export type CalendarProfessional = { id: string; name?: string };

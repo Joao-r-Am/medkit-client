@@ -13,11 +13,43 @@
     outlined
     dense
     clearable
-    label="Médico"
-    placeholder="Selecione os médicos"
+    label="Profissional"
+    :placeholder="model.length ? undefined : 'Todos os profissionais'"
     class="filter-doctor"
     @filter="onFilter"
   >
+    <!-- Cor de cada profissional: a mesma dos blocos no calendário e na semana -->
+    <template #option="scope">
+      <q-item v-bind="scope.itemProps" data-test="doctor-option">
+        <q-item-section side class="filter-doctor__side">
+          <span
+            class="filter-doctor__swatch"
+            :style="{ backgroundColor: professionalColor(scope.opt.id) }"
+            aria-hidden="true"
+          />
+        </q-item-section>
+        <q-item-section>{{ scope.opt.name ?? "Profissional" }}</q-item-section>
+      </q-item>
+    </template>
+
+    <template #selected-item="scope">
+      <q-chip
+        removable
+        dense
+        class="filter-doctor__chip"
+        :tabindex="scope.tabindex"
+        data-test="doctor-chip"
+        @remove="scope.removeAtIndex(scope.index)"
+      >
+        <span
+          class="filter-doctor__swatch"
+          :style="{ backgroundColor: professionalColor(scope.opt.id) }"
+          aria-hidden="true"
+        />
+        {{ scope.opt.name ?? "Profissional" }}
+      </q-chip>
+    </template>
+
     <template #no-option>
       <q-item>
         <q-item-section class="text-grey">
@@ -31,6 +63,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from "vue";
 import { subscribe } from "@/services/clinic-lifecycle";
+import { professionalColor } from "@/utils/appointment-utils";
 
 defineOptions({ name: "FilterDoctor" });
 
@@ -69,3 +102,25 @@ onUnmounted(() => {
   unsubscribe?.();
 });
 </script>
+
+<style scoped lang="scss">
+.filter-doctor__side {
+  padding-right: 10px;
+}
+
+.filter-doctor__swatch {
+  display: inline-block;
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  box-shadow: 0 0 0 1px rgba(34, 26, 21, 0.12);
+}
+
+.filter-doctor__chip {
+  gap: 6px;
+  color: var(--mk-ink);
+  background: var(--mk-sand);
+  border: 1px solid var(--mk-line);
+}
+</style>

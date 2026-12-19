@@ -1,173 +1,193 @@
 <template>
-  <q-dialog ref="dialogRef" @hide="onDialogHide">
-    <q-card class="app-modal" style="max-width: 520px">
-      <div class="app-modal__accent" />
+  <q-dialog ref="dialogRef" v-bind="sheetProps" @hide="onDialogHide">
+    <AppDialogShell
+      :title="title"
+      :subtitle="
+        invite
+          ? 'Envie o link: o paciente escolhe o horário sozinho, sem precisar de conta.'
+          : 'Escolha o que o link libera. Depois é só enviar ao paciente.'
+      "
+      size="md"
+      @close="onDialogCancel"
+    >
+      <AppSkeletonForm v-if="loadingOptions" :fields="3" />
 
-      <q-card-section
-        class="row items-center justify-between app-modal__header"
+      <!-- Link gerado -->
+      <div v-else-if="invite" class="mk-invite" data-test="invite-generated">
+        <p class="mk-eyebrow">Link gerado</p>
+        <div class="mk-invite__link" data-test="invite-url">{{
+          invite.url
+        }}</div>
+        <p class="mk-invite__meta mk-num">
+          Válido até {{ expiresLabel }} · vale para 1 agendamento
+        </p>
+
+        <div class="mk-invite__actions">
+          <q-btn
+            color="primary"
+            icon="sym_o_content_copy"
+            label="Copiar link"
+            data-test="invite-copy"
+            @click="copyLink"
+          />
+          <q-btn
+            class="mk-btn-secondary"
+            icon="sym_o_chat"
+            label="Enviar no WhatsApp"
+            :href="whatsappUrl"
+            target="_blank"
+            rel="noopener"
+            data-test="invite-whatsapp"
+          />
+        </div>
+
+        <dl class="mk-invite__summary">
+          <div>
+            <dt>Profissional</dt>
+            <dd>{{ professionalSummary }}</dd>
+          </div>
+          <div>
+            <dt>Serviços liberados</dt>
+            <dd>{{ servicesSummary }}</dd>
+          </div>
+        </dl>
+      </div>
+
+      <!-- Link desativado -->
+      <div
+        v-else-if="revoked"
+        class="mk-invite__revoked"
+        data-test="invite-revoked"
       >
-        <div class="app-modal__title">Enviar convite de agendamento</div>
-        <q-btn
-          flat
-          round
-          dense
-          icon="fa-solid fa-xmark"
-          aria-label="Fechar"
-          @click="onDialogCancel"
-        />
-      </q-card-section>
+        <q-icon name="sym_o_link_off" size="28px" />
+        <p><strong>Link desativado.</strong> Ele não pode mais ser usado.</p>
+      </div>
 
-      <q-card-section class="scroll app-modal__body">
-        <AppSkeletonForm v-if="state.is_loading" :fields="4" />
-        <template v-else>
-          <template v-if="invite">
-            <div class="flex column items-center q-pa-sm">
-              <i class="fa-solid fa-link text-primary text-h4 q-mb-sm" />
-              <p class="text-weight-bold q-mb-xs">Link gerado com sucesso!</p>
-              <p class="text-caption q-mb-md q-mt-none text-weight-regular">
-                Envie para o paciente. Ele agendará sozinho, sem precisar do
-                app.
-              </p>
-            </div>
+      <!-- Opções do link -->
+      <div v-else class="mk-invite__options" data-test="invite-options">
+        <FormField label="Profissional" for="invite-professional">
+          <q-select
+            id="invite-professional"
+            v-model="options.professional_id"
+            :options="professionalOptions"
+            outlined
+            emit-value
+            map-options
+            option-value="value"
+            option-label="label"
+            data-test="invite-professional"
+          />
+        </FormField>
 
-            <div class="invite-link-box">
-              <span class="invite-link-box__url">{{ invite.url }}</span>
-            </div>
-
-            <div class="row q-col-gutter-sm q-mt-md">
-              <q-btn
-                unelevated
-                no-caps
-                class="app-btn-primary col-6"
-                icon="fa-solid fa-copy"
-                label="Copiar link"
-                @click="copyLink"
-              />
-              <q-btn
-                unelevated
-                no-caps
-                color="dark"
-                class="col-6"
-                icon="fa-solid fa-arrow-up-right-from-square"
-                label="Abrir link"
-                @click="openLink"
-              />
-            </div>
-
-            <div class="row items-center justify-between q-mt-sm">
-              <span class="text-caption text-grey-6">
-                Válido até {{ expiresLabel }}
-              </span>
-              <q-btn
-                flat
-                dense
-                no-caps
-                color="negative"
-                icon="fa-solid fa-ban"
-                label="Desativar link"
-                :loading="revoking"
-                @click="confirmRevoke"
-              />
-            </div>
-          </template>
-
-          <template v-else>
-            <div class="flex column items-center q-pa-md text-center">
-              <i
-                class="fa-solid fa-circle-check text-primary text-h4 q-mb-sm"
-              />
-              <p class="text-weight-bold q-mb-xs">Link desativado</p>
-              <p class="text-caption q-mb-md q-mt-none">
-                Este link não pode mais ser usado. Gere um novo se precisar.
-              </p>
-              <q-btn
-                unelevated
-                no-caps
-                class="app-btn-primary"
-                icon="fa-solid fa-rotate"
-                label="Gerar novo link"
-                @click="generate"
-              />
-            </div>
-          </template>
-
-          <q-separator class="q-my-md" />
-
-          <q-expansion-item
-            v-model="advancedOpen"
-            icon="fa-solid fa-sliders"
-            label="Opções do link"
-            caption="Restringir profissional, serviços e validade"
-            dense
-            class="q-mx-sm"
+        <FormField label="Validade do link">
+          <div
+            class="mk-invite__chips"
+            role="group"
+            aria-label="Validade do link"
           >
-            <q-card flat>
-              <q-card-section class="q-gutter-y-sm">
-                <q-select
-                  v-model="options.professional_id"
-                  :options="professionalOptions"
-                  label="Profissional"
-                  outlined
-                  dense
-                  clearable
-                  option-value="value"
-                  option-label="label"
-                  @update:model-value="onOptionsChange"
-                />
-                <q-select
-                  v-model="options.procedure_ids"
-                  :options="procedureOptions"
-                  label="Procedimentos"
-                  outlined
-                  dense
-                  multiple
-                  clearable
-                  option-value="value"
-                  option-label="label"
-                  @update:model-value="onOptionsChange"
-                />
-                <q-select
-                  v-model="options.exam_ids"
-                  :options="examOptions"
-                  label="Exames"
-                  outlined
-                  dense
-                  multiple
-                  clearable
-                  option-value="value"
-                  option-label="label"
-                  @update:model-value="onOptionsChange"
-                />
-                <q-input
-                  v-model.number="options.expires_in_days"
-                  label="Validade (dias)"
-                  type="number"
-                  min="1"
-                  max="30"
-                  outlined
-                  dense
-                  @update:model-value="onOptionsChange"
-                />
+            <button
+              v-for="choice in VALIDITY_OPTIONS"
+              :key="choice.days"
+              type="button"
+              class="mk-chip"
+              :class="{
+                'mk-chip--active': options.expires_in_days === choice.days
+              }"
+              :aria-pressed="options.expires_in_days === choice.days"
+              data-test="invite-validity"
+              @click="options.expires_in_days = choice.days"
+            >
+              {{ choice.label }}
+            </button>
+          </div>
+        </FormField>
 
-                <div class="row justify-end">
-                  <q-btn
-                    v-if="invite"
-                    unelevated
-                    no-caps
-                    color="secondary"
-                    icon="fa-solid fa-rotate"
-                    label="Atualizar link"
-                    :disable="!advancedTouched"
-                    :loading="regenerating"
-                    @click="regenerate"
-                  />
-                </div>
-              </q-card-section>
-            </q-card>
-          </q-expansion-item>
+        <FormField
+          label="Serviços liberados"
+          optional
+          hint="Sem nenhum escolhido, o paciente escolhe entre todos."
+        >
+          <q-select
+            v-model="selectedServices"
+            :options="filteredServices"
+            multiple
+            use-chips
+            use-input
+            input-debounce="150"
+            outlined
+            emit-value
+            map-options
+            option-value="key"
+            option-label="label"
+            :placeholder="
+              selectedServices.length
+                ? undefined
+                : 'Buscar procedimento ou exame'
+            "
+            aria-label="Serviços liberados"
+            data-test="invite-services"
+            @filter="filterServices"
+          >
+            <template #option="scope">
+              <q-item v-bind="scope.itemProps">
+                <q-item-section>
+                  <q-item-label>{{ scope.opt.label }}</q-item-label>
+                  <q-item-label caption>
+                    {{
+                      scope.opt.kind === "procedure" ? "Procedimento" : "Exame"
+                    }}
+                  </q-item-label>
+                </q-item-section>
+              </q-item>
+            </template>
+            <template #no-option>
+              <q-item>
+                <q-item-section class="text-muted">
+                  Nenhum serviço encontrado
+                </q-item-section>
+              </q-item>
+            </template>
+          </q-select>
+        </FormField>
+      </div>
+
+      <template v-if="!loadingOptions" #footer-hint>
+        <template v-if="invite"
+          >Precisa mudar algo? Desative e gere outro.</template
+        >
+      </template>
+
+      <template v-if="!loadingOptions" #actions>
+        <template v-if="invite">
+          <q-btn
+            flat
+            class="mk-btn-secondary text-negative"
+            icon="sym_o_link_off"
+            label="Desativar link"
+            :loading="revoking"
+            data-test="invite-revoke"
+            @click="confirmRevoke"
+          />
+          <q-btn color="primary" label="Concluir" @click="onDialogOK()" />
         </template>
-      </q-card-section>
-    </q-card>
+        <template v-else>
+          <q-btn
+            flat
+            class="mk-btn-secondary"
+            label="Cancelar"
+            @click="onDialogCancel"
+          />
+          <q-btn
+            color="primary"
+            icon="sym_o_link"
+            :label="revoked ? 'Gerar novo link' : 'Gerar link'"
+            :loading="generating"
+            data-test="invite-generate"
+            @click="generate"
+          />
+        </template>
+      </template>
+    </AppDialogShell>
   </q-dialog>
 </template>
 
@@ -175,7 +195,12 @@
 import { computed, onMounted, reactive, ref } from "vue";
 import { copyToClipboard, useDialogPluginComponent, Dialog } from "quasar";
 import AppSkeletonForm from "@/components/feedback/AppSkeletonForm.vue";
+import AppDialogShell from "@/components/ui/AppDialogShell.vue";
+import FormField from "@/components/ui/FormField.vue";
+import { useSession } from "@/composables/useSession";
+import { useSheetDialog } from "@/composables/useSheetDialog";
 import services from "@/services";
+import { loadProfessionalOptions } from "@/services/queries";
 import toasty from "@/utils/toast";
 import { formatDate } from "@/utils/date";
 import type {
@@ -185,112 +210,163 @@ import type {
 
 defineOptions({ name: "ModalInviteCreate" });
 
-const emit = defineEmits([...useDialogPluginComponent.emits]);
+withDefaults(defineProps<{ title?: string }>(), {
+  title: "Convite de agendamento"
+});
+
+defineEmits([...useDialogPluginComponent.emits]);
 const { dialogRef, onDialogHide, onDialogOK, onDialogCancel } =
   useDialogPluginComponent();
+const { sheetProps } = useSheetDialog();
+const { activeClinicName, hasActiveClinic } = useSession();
+
+type Option = { label: string; value: string };
+type ServiceOption = {
+  key: string;
+  kind: "procedure" | "exam";
+  id: string;
+  label: string;
+};
+
+/** A API aceita dias inteiros (1–365): 48 horas = 2 dias. */
+const VALIDITY_OPTIONS = [
+  { label: "48 horas", days: 2 },
+  { label: "7 dias", days: 7 },
+  { label: "30 dias", days: 30 }
+];
 
 const invite = ref<SchedulingInviteCreated | null>(null);
-const advancedOpen = ref(false);
-const advancedTouched = ref(false);
+const revoked = ref(false);
+const loadingOptions = ref(true);
+const generating = ref(false);
 const revoking = ref(false);
-const regenerating = ref(false);
 
-const state = reactive({ is_loading: true });
-
-const options = reactive<{
-  professional_id: string | null;
-  procedure_ids: string[];
-  exam_ids: string[];
-  expires_in_days: number;
-}>({
-  professional_id: null,
-  procedure_ids: [],
-  exam_ids: [],
+const options = reactive<{ professional_id: string; expires_in_days: number }>({
+  professional_id: "",
   expires_in_days: 7
 });
 
-const professionalOptions = ref<{ label: string; value: string }[]>([]);
-const procedureOptions = ref<{ label: string; value: string }[]>([]);
-const examOptions = ref<{ label: string; value: string }[]>([]);
+/** Serviços escolhidos, como chaves `procedure:<id>` / `exam:<id>`. */
+const selectedServices = ref<string[]>([]);
+const serviceNeedle = ref("");
+
+const professionals = ref<Option[]>([]);
+const serviceOptions = ref<ServiceOption[]>([]);
+
+const professionalOptions = computed<Option[]>(() => [
+  { label: "Qualquer profissional", value: "" },
+  ...professionals.value
+]);
 
 const expiresLabel = computed(() =>
   invite.value?.expires_at ? formatDate(invite.value.expires_at) : "-"
 );
 
+const professionalSummary = computed(
+  () =>
+    professionals.value.find(item => item.value === options.professional_id)
+      ?.label ?? "Qualquer profissional"
+);
+
+const servicesSummary = computed(() => {
+  const chosen = serviceOptions.value.filter(item =>
+    selectedServices.value.includes(item.key)
+  );
+  return chosen.length ? chosen.map(item => item.label).join(", ") : "Todos";
+});
+
+const filteredServices = computed(() => {
+  const term = serviceNeedle.value.trim().toLowerCase();
+  return term
+    ? serviceOptions.value.filter(item =>
+        item.label.toLowerCase().includes(term)
+      )
+    : serviceOptions.value;
+});
+
+function filterServices(value: string, update: (callback: () => void) => void) {
+  update(() => {
+    serviceNeedle.value = value;
+  });
+}
+
+function idsOf(kind: ServiceOption["kind"]): string[] {
+  return selectedServices.value
+    .filter(key => key.startsWith(`${kind}:`))
+    .map(key => key.slice(kind.length + 1));
+}
+
+/** Mensagem pronta para o WhatsApp (abre o app; não há envio pelo sistema). */
+const whatsappUrl = computed(() => {
+  if (!invite.value) return undefined;
+  const clinic = hasActiveClinic.value ? ` na ${activeClinicName.value}` : "";
+  const text = `Olá! Use este link para escolher o melhor horário do seu atendimento${clinic}: ${invite.value.url}`;
+  return `https://wa.me/?text=${encodeURIComponent(text)}`;
+});
+
 onMounted(async () => {
-  await Promise.all([loadOptions(), generate()]);
-  state.is_loading = false;
+  await loadOptions();
+  loadingOptions.value = false;
 });
 
 async function loadOptions() {
   type OptionItem = { id: string; name?: string };
+  const toOption = (item: OptionItem): Option => ({
+    label: String(item.name ?? item.id),
+    value: String(item.id)
+  });
 
-  const [professionals, procedures, exams] = await Promise.all([
-    services.professionals.getAll().catch(() => [] as OptionItem[]),
+  const [professionalList, procedures, exams] = await Promise.all([
+    loadProfessionalOptions().catch(() => [] as OptionItem[]),
     services.procedures.getAll().catch(() => [] as OptionItem[]),
     services.exams.getAll().catch(() => [] as OptionItem[])
   ]);
 
-  professionalOptions.value = (professionals ?? []).map((item: OptionItem) => ({
-    label: String(item.name ?? item.id),
-    value: String(item.id)
-  }));
-  procedureOptions.value = (procedures ?? []).map((item: OptionItem) => ({
-    label: String(item.name ?? item.id),
-    value: String(item.id)
-  }));
-  examOptions.value = (exams ?? []).map((item: OptionItem) => ({
-    label: String(item.name ?? item.id),
-    value: String(item.id)
-  }));
+  professionals.value = ((professionalList ?? []) as OptionItem[]).map(
+    toOption
+  );
+  serviceOptions.value = [
+    ...((procedures ?? []) as OptionItem[]).map(item => ({
+      key: `procedure:${item.id}`,
+      kind: "procedure" as const,
+      id: String(item.id),
+      label: String(item.name ?? item.id)
+    })),
+    ...((exams ?? []) as OptionItem[]).map(item => ({
+      key: `exam:${item.id}`,
+      kind: "exam" as const,
+      id: String(item.id),
+      label: String(item.name ?? item.id)
+    }))
+  ];
 }
 
 function buildPayload(): SchedulingInvitePayload {
   const payload: SchedulingInvitePayload = {
-    expires_in_days: options.expires_in_days || 7
+    expires_in_days: options.expires_in_days
   };
-
   if (options.professional_id)
     payload.professional_id = options.professional_id;
-  if (options.procedure_ids.length)
-    payload.procedure_ids = [...options.procedure_ids];
-  if (options.exam_ids.length) payload.exam_ids = [...options.exam_ids];
-
+  const procedureIds = idsOf("procedure");
+  const examIds = idsOf("exam");
+  if (procedureIds.length) payload.procedure_ids = procedureIds;
+  if (examIds.length) payload.exam_ids = examIds;
   return payload;
 }
 
 async function generate() {
+  generating.value = true;
   try {
     invite.value = await services.schedulingInvites.create(buildPayload());
-    advancedTouched.value = false;
+    revoked.value = false;
   } catch (err) {
     toasty.errorToasty(
       { title: "Não foi possível gerar o link", msg: "Tente novamente" },
       err
     );
-  }
-}
-
-function onOptionsChange() {
-  advancedTouched.value = true;
-}
-
-async function regenerate() {
-  if (!invite.value) {
-    await generate();
-    return;
-  }
-
-  regenerating.value = true;
-  try {
-    await services.schedulingInvites.revoke(invite.value.id);
-  } catch {
-    // Segue com a geração mesmo se a revogação falhar (link novos substituem).
   } finally {
-    regenerating.value = false;
+    generating.value = false;
   }
-
-  await generate();
 }
 
 function copyLink() {
@@ -298,14 +374,9 @@ function copyLink() {
   void copyToClipboard(invite.value.url).then(() => {
     toasty.successToasty({
       title: "Link copiado!",
-      msg: "Cole no WhatsApp ou e-mail"
+      msg: "Cole no WhatsApp ou no e-mail"
     });
   });
-}
-
-function openLink() {
-  if (!invite.value) return;
-  window.open(invite.value.url, "_blank", "noopener");
 }
 
 function confirmRevoke() {
@@ -320,10 +391,7 @@ function confirmRevoke() {
     },
     cancel: { label: "Voltar", flat: true, noCaps: true },
     persistent: true
-  })
-    .onOk(() => void revoke())
-    .onCancel(() => undefined)
-    .onDismiss(() => undefined);
+  }).onOk(() => void revoke());
 }
 
 async function revoke() {
@@ -332,6 +400,7 @@ async function revoke() {
   try {
     await services.schedulingInvites.revoke(invite.value.id);
     invite.value = null;
+    revoked.value = true;
     toasty.successToasty({
       title: "Link desativado",
       msg: "Não pode mais ser usado para agendar"
@@ -348,13 +417,92 @@ async function revoke() {
 </script>
 
 <style scoped lang="scss">
-.invite-link-box {
-  padding: 10px 14px;
-  font-size: 0.8rem;
+.mk-invite,
+.mk-invite__options {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.mk-invite .mk-eyebrow {
+  margin: 0;
+}
+
+.mk-invite__link {
+  padding: 14px 16px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--mk-ink);
   word-break: break-all;
-  color: var(--app-dark);
-  background: var(--app-soft);
-  border: 1px dashed var(--app-border);
-  border-radius: 8px;
+  background: var(--mk-ivory);
+  border: 1px dashed var(--mk-field);
+  border-radius: 14px;
+}
+
+.mk-invite__meta {
+  margin: -8px 0 0;
+  font-size: 13px;
+  color: var(--mk-muted);
+}
+
+.mk-invite__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+
+  > .q-btn {
+    flex: 1 1 200px;
+  }
+}
+
+.mk-invite__summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 14px 16px;
+  background: var(--mk-sand);
+  border-radius: 14px;
+
+  dt {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--mk-muted);
+  }
+
+  dd {
+    margin: 4px 0 0;
+    font-size: 14px;
+    color: var(--mk-ink);
+  }
+}
+
+.mk-invite__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.mk-invite__empty {
+  margin: 0;
+  font-size: 13px;
+  color: var(--mk-muted);
+}
+
+.mk-invite__revoked {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+  color: var(--mk-tile);
+  background: #fbf1ee;
+  border-radius: 14px;
+
+  p {
+    margin: 0;
+    color: var(--mk-graphite);
+  }
 }
 </style>

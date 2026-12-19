@@ -132,45 +132,6 @@ const chip_ = computed(() => props.chip);
   gap: 8px;
 }
 
-.mk-chip {
-  display: inline-flex;
-  align-items: center;
-  height: 36px;
-  padding: 0 14px;
-  border-radius: 999px;
-  border: 1px solid var(--mk-line);
-  background: #fff;
-  color: var(--mk-graphite);
-  font: inherit;
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-  transition:
-    background-color 0.15s,
-    color 0.15s;
-
-  &:hover:not(:disabled) {
-    background: var(--mk-sand);
-  }
-
-  &:disabled {
-    cursor: not-allowed;
-    opacity: 0.55;
-  }
-
-  &--active,
-  &--active:hover:not(:disabled) {
-    border-color: var(--mk-ink);
-    background: var(--mk-ink);
-    color: #fbf6ec;
-  }
-
-  &:focus-visible {
-    outline: 2px solid var(--mk-sage);
-    outline-offset: 2px;
-  }
-}
-
 .mk-list-toolbar__clear {
   min-height: 36px;
 }

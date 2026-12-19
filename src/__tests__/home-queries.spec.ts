@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
-  appointmentsGetAll: vi.fn(),
+  appointmentsGetList: vi.fn(),
   patientsGetPage: vi.fn(),
   members: vi.fn(),
   invitationsList: vi.fn()
@@ -9,7 +9,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@/services/index", () => ({
   default: {
-    appointments: { getAll: mocks.appointmentsGetAll },
+    appointments: { getList: mocks.appointmentsGetList },
     patients: { getPage: mocks.patientsGetPage },
     clinics: { members: mocks.members },
     invitations: { list: mocks.invitationsList }
@@ -31,32 +31,35 @@ describe("loaders da Home", () => {
   });
 
   it("agenda do dia vem em ordem de horário, com paciente e profissional", async () => {
-    mocks.appointmentsGetAll.mockResolvedValue([
-      { id: "b", start_time: "2026-12-14T15:00:00" },
-      { id: "a", start_time: "2026-12-14T09:00:00" }
-    ]);
+    mocks.appointmentsGetList.mockResolvedValue({
+      data: [
+        { id: "b", start_time: "2026-12-14T15:00:00" },
+        { id: "a", start_time: "2026-12-14T09:00:00" }
+      ],
+      meta: { lastPage: 1 }
+    });
 
     const day = new Date(2026, 11, 14, 12);
     const result = await loadDayAppointments(day);
 
     expect(result.map(item => item.id)).toEqual(["a", "b"]);
-    const params = mocks.appointmentsGetAll.mock.calls[0]![0];
+    const params = mocks.appointmentsGetList.mock.calls[0]![0];
     expect(params.preload).toContain("patient");
     expect(params.preload).toContain("professional");
     expect(new Date(params.dateFrom)).toEqual(new Date(2026, 11, 14, 0, 0, 0));
   });
 
   it("salvar um agendamento (invalidate 'appointments') refaz a agenda do dia", async () => {
-    mocks.appointmentsGetAll.mockResolvedValue([]);
+    mocks.appointmentsGetList.mockResolvedValue({ data: [], meta: {} });
     const day = new Date(2026, 11, 14);
 
     await loadDayAppointments(day);
     await loadDayAppointments(day);
-    expect(mocks.appointmentsGetAll).toHaveBeenCalledTimes(1);
+    expect(mocks.appointmentsGetList).toHaveBeenCalledTimes(1);
 
     invalidate("appointments");
     await loadDayAppointments(day);
-    expect(mocks.appointmentsGetAll).toHaveBeenCalledTimes(2);
+    expect(mocks.appointmentsGetList).toHaveBeenCalledTimes(2);
   });
 
   it("pacientes recentes trazem o total cadastrado e caem no invalidate('patients')", async () => {

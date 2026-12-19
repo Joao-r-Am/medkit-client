@@ -1,40 +1,41 @@
 <template>
   <div class="weekly-agenda">
     <div class="weekly-agenda__header">
-      <div class="row items-center q-gutter-x-sm no-wrap">
+      <div class="weekly-agenda__heading">
+        <h2 class="weekly-agenda__title mk-num">
+          {{ isSingleDay ? dayLabel : weekLabel }}
+        </h2>
+        <p class="weekly-agenda__count" data-test="week-count">
+          {{ countLabel }}
+        </p>
+      </div>
+      <div class="weekly-agenda__nav">
         <q-btn
-          outline
-          no-caps
-          color="primary"
-          icon="fa-solid fa-calendar-day"
+          class="mk-btn-secondary"
           label="Hoje"
-          class="weekly-agenda__nav-btn"
+          data-test="week-today"
           @click="goToday"
         />
         <!-- No modo dia os ‹ › movem o DIA; no desktop, a semana inteira -->
         <q-btn
-          outline
+          flat
           round
-          color="grey-7"
-          icon="fa-solid fa-chevron-left"
+          class="mk-icon-btn"
+          icon="sym_o_chevron_left"
           :aria-label="isSingleDay ? 'Dia anterior' : 'Semana anterior'"
-          class="weekly-agenda__nav-btn"
+          data-test="week-prev"
           @click="previous"
         />
         <q-btn
-          outline
+          flat
           round
-          color="grey-7"
-          icon="fa-solid fa-chevron-right"
+          class="mk-icon-btn"
+          icon="sym_o_chevron_right"
           :aria-label="isSingleDay ? 'Próximo dia' : 'Próxima semana'"
-          class="weekly-agenda__nav-btn"
+          data-test="week-next"
           @click="next"
         />
       </div>
-      <!-- Abaixo de 1024px o título é o dia visível; acima, a semana -->
-      <h3 class="weekly-agenda__title">
-        {{ isSingleDay ? dayLabel : weekLabel }}
-      </h3>
     </div>
 
     <div ref="scrollRef" class="weekly-agenda__scroll">
@@ -61,7 +62,7 @@
           </span>
         </div>
 
-        <div class="weekly-agenda__time-column">
+        <div class="weekly-agenda__time-column" :style="columnStyle">
           <div
             v-for="hour in hours"
             :key="hour"
@@ -76,7 +77,11 @@
           v-for="day in visibleDays"
           :key="`col-${toDateKey(day.date)}`"
           class="weekly-agenda__day-column"
-          :class="{ 'weekly-agenda__day-column--today': day.isToday }"
+          :class="{
+            'weekly-agenda__day-column--today': day.isToday,
+            'weekly-agenda__day-column--readonly': !canWrite
+          }"
+          :style="columnStyle"
           @click="onGridClick($event, day)"
         >
           <div
@@ -109,6 +114,9 @@
             </span>
             <span class="weekly-agenda__event-label">
               {{ appt.patient?.name ?? serviceLabel(appt) }}
+            </span>
+            <span class="weekly-agenda__event-service">
+              {{ serviceLabel(appt) }}
             </span>
             <q-tooltip
               anchor="top middle"
@@ -149,7 +157,7 @@ import {
   onMounted,
   onBeforeUnmount
 } from "vue";
-import { useQuasar } from "quasar";
+import { useCompact } from "@/composables/useCompact";
 import {
   professionalColor,
   readableTextColor,
@@ -158,6 +166,7 @@ import {
 } from "@/utils/appointment-utils";
 import { formatTime, getWeekRange } from "@/utils/date";
 import type { WeekRange } from "@/utils/date";
+import { plural } from "@/utils/format";
 
 defineOptions({ name: "WeeklyAgenda" });
 
@@ -179,9 +188,14 @@ interface WeekDay {
   isToday: boolean;
 }
 
-const props = defineProps<{
-  appointments: WeeklyAppointment[];
-}>();
+const props = withDefaults(
+  defineProps<{
+    appointments: WeeklyAppointment[];
+    /** Clicar na grade cria agendamento só com `appointments.write`. */
+    canWrite?: boolean;
+  }>(),
+  { canWrite: true }
+);
 
 const emit = defineEmits<{
   edit: [appointment: WeeklyAppointment];
@@ -190,15 +204,45 @@ const emit = defineEmits<{
   weekChange: [range: WeekRange];
 }>();
 
-const startHour = 6;
-const endHour = 22;
 const hourHeight = 64;
-const totalHeight = (endHour - startHour + 1) * hourHeight;
 const snapMinutes = 30;
-const hours = Array.from(
-  { length: endHour - startHour + 1 },
-  (_, i) => startHour + i
+
+// Expediente do design (08–21), ampliado se houver atendimento fora dele —
+// nada da semana fica escondido fora da grade.
+const DEFAULT_START = 8;
+const DEFAULT_END = 21;
+
+const startHour = computed(() => {
+  let first = DEFAULT_START;
+  for (const appt of props.appointments) {
+    if (appt.startTime)
+      first = Math.min(first, new Date(appt.startTime).getHours());
+  }
+  return first;
+});
+
+const endHour = computed(() => {
+  let last = DEFAULT_END;
+  for (const appt of props.appointments) {
+    if (!appt.endTime) continue;
+    const end = new Date(appt.endTime);
+    const hour = end.getMinutes() > 0 ? end.getHours() : end.getHours() - 1;
+    last = Math.max(last, Math.min(hour, 23));
+  }
+  return last;
+});
+
+const hours = computed(() =>
+  Array.from(
+    { length: endHour.value - startHour.value + 1 },
+    (_, i) => startHour.value + i
+  )
 );
+
+const totalHeight = computed(
+  () => (endHour.value - startHour.value + 1) * hourHeight
+);
+const columnStyle = computed(() => ({ height: `${totalHeight.value}px` }));
 
 const dayNames = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"];
 
@@ -225,11 +269,9 @@ const weekDays = computed<WeekDay[]>(() => {
   return days;
 });
 
-const $q = useQuasar();
-
-// Modo dia único: abaixo do breakpoint md (1024px) do Quasar a grade de 7 dias
-// (min-width 1024px) não cabe sem scroll horizontal — renderizamos 1 dia só.
-const isSingleDay = computed(() => $q.screen.lt.md);
+// Modo dia único: abaixo de 900px a grade de 7 dias não cabe sem scroll
+// horizontal — renderizamos 1 dia só.
+const isSingleDay = useCompact();
 
 // Índice (0–6) do dia visível quando está no modo dia único.
 const mobileDayIndex = ref(0);
@@ -263,16 +305,22 @@ const dayLabel = computed(() => {
 // Elemento de scroll da grade (para posicionar a vista na hora atual).
 const scrollRef = ref<HTMLElement | null>(null);
 
+const monthName = new Intl.DateTimeFormat("pt-BR", { month: "long" });
+
+/** "14 – 20 de dezembro" (ou "28 de dezembro – 3 de janeiro"). */
 const weekLabel = computed(() => {
   const start = weekDays.value[0]!.date;
   const end = weekDays.value[6]!.date;
-  const options: Intl.DateTimeFormatOptions = {
-    day: "2-digit",
-    month: "short"
-  };
-  const startStr = start.toLocaleDateString("pt-BR", options);
-  const endStr = end.toLocaleDateString("pt-BR", options);
-  return `${startStr} – ${endStr}`;
+  const endText = `${end.getDate()} de ${monthName.format(end)}`;
+  return start.getMonth() === end.getMonth()
+    ? `${start.getDate()} – ${endText}`
+    : `${start.getDate()} de ${monthName.format(start)} – ${endText}`;
+});
+
+/** Atendimentos da semana visível, sem os cancelados. */
+const countLabel = computed(() => {
+  const count = props.appointments.filter(appt => !isCancelled(appt)).length;
+  return `${plural(count, "atendimento", "atendimentos")} na semana`;
 });
 
 const now = ref(new Date());
@@ -280,8 +328,8 @@ const now = ref(new Date());
 const nowLineTop = computed(() => {
   const hour = now.value.getHours();
   const minute = now.value.getMinutes();
-  if (hour < startHour || hour > endHour) return -10;
-  return hourToPixel(hour - startHour) + (minute / 60) * hourHeight;
+  if (hour < startHour.value || hour > endHour.value) return -10;
+  return hourToPixel(hour - startHour.value) + (minute / 60) * hourHeight;
 });
 
 watch(
@@ -326,7 +374,7 @@ function hourToPixel(hourOffset: number) {
 }
 
 function isCancelled(appt: WeeklyAppointment) {
-  return appt.status === "CANCELLED";
+  return String(appt.status ?? "").toUpperCase() === "CANCELLED";
 }
 
 function eventStyle(appt: WeeklyAppointment) {
@@ -337,11 +385,11 @@ function eventStyle(appt: WeeklyAppointment) {
   const startHourVal = start.getHours() + start.getMinutes() / 60;
   const endHourVal = end.getHours() + end.getMinutes() / 60;
 
-  const visibleStart = Math.max(startHourVal, startHour);
-  const visibleEnd = Math.min(endHourVal, endHour + 1);
+  const visibleStart = Math.max(startHourVal, startHour.value);
+  const visibleEnd = Math.min(endHourVal, endHour.value + 1);
   if (visibleEnd <= visibleStart) return { display: "none" };
 
-  const top = (visibleStart - startHour) * hourHeight + 1;
+  const top = (visibleStart - startHour.value) * hourHeight + 1;
   const height = Math.max((visibleEnd - visibleStart) * hourHeight - 2, 28);
 
   const color = professionalColor(appt.professional?.id);
@@ -369,17 +417,22 @@ function darkenColor(hex: string) {
 
 function showNowLine(isToday: boolean) {
   if (!isToday) return false;
-  return now.value.getHours() >= startHour && now.value.getHours() <= endHour;
+  const hour = now.value.getHours();
+  return hour >= startHour.value && hour <= endHour.value;
 }
 
 function onGridClick(event: MouseEvent, day: WeekDay) {
+  if (!props.canWrite) return;
   const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
-  const y = Math.min(Math.max(event.clientY - rect.top, 0), totalHeight - 1);
+  const y = Math.min(
+    Math.max(event.clientY - rect.top, 0),
+    totalHeight.value - 1
+  );
   const totalMinutes =
     Math.floor(((y / hourHeight) * 60) / snapMinutes) * snapMinutes;
-  const hour = startHour + Math.floor(totalMinutes / 60);
+  const hour = startHour.value + Math.floor(totalMinutes / 60);
   const minute = totalMinutes % 60;
-  const clampedHour = Math.max(startHour, Math.min(endHour, hour));
+  const clampedHour = Math.max(startHour.value, Math.min(endHour.value, hour));
 
   emit("create", { date: day.date, hour: clampedHour, minute });
 }
@@ -439,7 +492,9 @@ function scrollToNow() {
   const el = scrollRef.value;
   if (!el) return;
   const anchor =
-    nowLineTop.value > 0 ? nowLineTop.value : hourToPixel(8 - startHour);
+    nowLineTop.value > 0
+      ? nowLineTop.value
+      : hourToPixel(DEFAULT_START - startHour.value);
   el.scrollTop = Math.max(0, anchor - el.clientHeight / 3);
 }
 
@@ -477,13 +532,13 @@ onBeforeUnmount(() => {
   // scroll interno e o painel da aba rola até o fim quando a janela é menor.
   min-height: 520px;
   background: #fff;
-  border-radius: 12px;
-  border: 1px solid var(--app-border);
-  padding: 16px;
+  border-radius: 18px;
+  border: 1px solid #ede3d2;
+  padding: 18px;
 
-  // Mobile: menos moldura e menos espaço entre as partes = mais altura
+  // Celular: menos moldura e menos espaço entre as partes = mais altura
   // útil para a grade de horas (o card branco ocupa a tela inteira).
-  @media (max-width: 1023.98px) {
+  @media (max-width: 899.98px) {
     gap: 8px;
     padding: 10px;
   }
@@ -497,16 +552,23 @@ onBeforeUnmount(() => {
   gap: 8px;
 }
 
-.weekly-agenda__nav-btn {
-  min-width: 40px;
-  min-height: 40px;
+.weekly-agenda__nav {
+  display: flex;
+  align-items: center;
+  gap: 4px;
 }
 
 .weekly-agenda__title {
   margin: 0;
-  font-size: 1.05rem;
-  font-weight: 600;
-  color: var(--app-dark);
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--mk-ink);
+}
+
+.weekly-agenda__count {
+  margin: 2px 0 0;
+  font-size: 13px;
+  color: var(--mk-muted);
 }
 
 .weekly-agenda__scroll {
@@ -514,7 +576,7 @@ onBeforeUnmount(() => {
   min-height: 0;
   overflow-x: auto;
   overflow-y: auto;
-  border: 1px solid var(--app-border);
+  border: 1px solid var(--mk-line);
   border-radius: 8px;
 }
 
@@ -538,7 +600,7 @@ onBeforeUnmount(() => {
   top: 0;
   z-index: 6;
   background: #fff;
-  border-bottom: 1px solid var(--app-border);
+  border-bottom: 1px solid var(--mk-line);
 }
 
 .weekly-agenda__day-header {
@@ -551,26 +613,26 @@ onBeforeUnmount(() => {
   top: 0;
   background: #fff;
   z-index: 5;
-  border-bottom: 1px solid var(--app-border);
-  border-left: 1px solid var(--app-border);
+  border-bottom: 1px solid var(--mk-line);
+  border-left: 1px solid var(--mk-line);
 
   &--today {
-    background: rgba(78, 110, 93, 0.06);
+    background: var(--mk-sage-soft);
   }
 }
 
 .weekly-agenda__day-name {
-  font-size: 0.6875rem;
-  font-weight: 600;
-  color: #9ca3af;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--mk-muted);
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
 
 .weekly-agenda__day-number {
-  font-size: 1.125rem;
-  font-weight: 600;
-  color: var(--app-dark);
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--mk-ink);
   width: 30px;
   height: 30px;
   display: flex;
@@ -579,42 +641,45 @@ onBeforeUnmount(() => {
   border-radius: 999px;
 
   &--today {
-    background: var(--app-green);
+    background: var(--mk-sage);
     color: #fff;
   }
 }
 
 .weekly-agenda__time-column {
   position: relative;
-  height: #{(22 - 6 + 1) * 64}px;
 }
 
 .weekly-agenda__time-label {
   position: absolute;
   right: 8px;
-  font-size: 0.6875rem;
-  color: #9ca3af;
-  font-weight: 500;
+  font-size: 11px;
+  color: var(--mk-muted);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
   transform: translateY(-50%);
 }
 
 .weekly-agenda__day-column {
   position: relative;
-  height: #{(22 - 6 + 1) * 64}px;
-  border-left: 1px solid var(--app-border);
+  border-left: 1px solid var(--mk-line);
   cursor: cell;
   transition: background-color 0.15s;
 
   &:hover {
-    background: rgba(0, 0, 0, 0.02);
+    background: var(--mk-ivory);
   }
 
   &--today {
-    background: rgba(78, 110, 93, 0.04);
+    background: rgba(59, 98, 70, 0.04);
 
     &:hover {
-      background: rgba(78, 110, 93, 0.08);
+      background: rgba(59, 98, 70, 0.08);
     }
+  }
+
+  &--readonly {
+    cursor: default;
   }
 }
 
@@ -622,7 +687,7 @@ onBeforeUnmount(() => {
   position: absolute;
   left: 0;
   right: 0;
-  border-top: 1px solid var(--app-border);
+  border-top: 1px solid var(--mk-line);
   pointer-events: none;
 }
 
@@ -669,13 +734,22 @@ onBeforeUnmount(() => {
   font-size: 0.623rem;
 }
 
+.weekly-agenda__event-service {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  opacity: 0.85;
+}
+
 .weekly-agenda__event-label {
   display: block;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 0.75rem;
-  margin-top: 0px;
+  font-weight: 600;
 }
 
 .weekly-agenda__tooltip {
@@ -692,7 +766,7 @@ onBeforeUnmount(() => {
   left: 0;
   right: 0;
   height: 2px;
-  background: #ef4444;
+  background: var(--mk-tile);
   z-index: 3;
   pointer-events: none;
 }
@@ -704,6 +778,6 @@ onBeforeUnmount(() => {
   width: 10px;
   height: 10px;
   border-radius: 999px;
-  background: #ef4444;
+  background: var(--mk-tile);
 }
 </style>

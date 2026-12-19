@@ -81,6 +81,68 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+// Segmento (QBtnToggle): trilho areia, opção ativa branca.
+// Uso: <q-btn-toggle class="mk-segment" color="transparent" text-color="grey-9"
+//   toggle-color="white" toggle-text-color="dark" unelevated no-caps />
+.q-btn-group.mk-segment {
+  padding: 4px;
+  gap: 4px;
+  border: 1px solid var(--mk-line);
+  border-radius: 12px;
+  background: var(--mk-sand);
+
+  .q-btn {
+    min-height: 36px;
+    padding: 0 14px;
+    border-radius: 9px !important;
+    font-weight: 600;
+  }
+
+  .q-btn.bg-white {
+    box-shadow: 0 1px 2px rgba(34, 26, 21, 0.08);
+  }
+}
+
+// Chip de filtro/opção (ListToolbar, agenda, modais): ativo = tinta.
+.mk-chip {
+  display: inline-flex;
+  align-items: center;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--mk-line);
+  background: #fff;
+  color: var(--mk-graphite);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color 0.15s,
+    color 0.15s;
+
+  &:hover:not(:disabled) {
+    background: var(--mk-sand);
+  }
+
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+  }
+
+  &--active,
+  &--active:hover:not(:disabled) {
+    border-color: var(--mk-ink);
+    background: var(--mk-ink);
+    color: #fbf6ec;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--mk-sage);
+    outline-offset: 2px;
+  }
+}
+
 .text-ink {
   color: var(--mk-ink) !important;
 }

@@ -52,12 +52,38 @@ export function serviceLabel(appointment: {
   return appointment.exam?.name ?? appointment.procedure?.name ?? "-";
 }
 
-export function isSlotTaken(slot: {
-  appointments?: { deletedAt?: string | null }[];
-}) {
+/** Status que liberam o horário de volta (mesma regra da API). */
+const INACTIVE_STATUSES = new Set(["CANCELLED", "NO_SHOW", "COMPLETED"]);
+
+type SlotAppointment = {
+  status?: string | null;
+  deletedAt?: string | null;
+  deleted_at?: string | null;
+};
+
+/**
+ * O horário tem um agendamento ativo. Igual a `computeDayAvailability` na API:
+ * cancelado, falta e concluído não ocupam o horário; excluído também não.
+ */
+export function isSlotTaken(slot: { appointments?: SlotAppointment[] | null }) {
   return (
-    slot.appointments?.some(appointment => !appointment.deletedAt) ?? false
+    slot.appointments?.some(
+      appointment =>
+        !appointment.deletedAt &&
+        !appointment.deleted_at &&
+        !INACTIVE_STATUSES.has(
+          String(appointment.status ?? "")
+            .trim()
+            .toUpperCase()
+        )
+    ) ?? false
   );
+}
+
+/** Horário bloqueado na agenda (`BLOCKED`/`OCCUPIED`): não é oferecido. */
+export function isSlotBlocked(slot: { status?: string | null }) {
+  const status = String(slot.status ?? "").toUpperCase();
+  return status === "BLOCKED" || status === "OCCUPIED";
 }
 
 function mixChannel(channel: number, target: number, amount: number) {

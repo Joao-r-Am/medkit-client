@@ -364,7 +364,7 @@ function goTo(id: string) {
 function openInvite() {
   $q.dialog({
     component: ModalInviteCreate,
-    componentProps: { title: "Enviar convite de agendamento" }
+    componentProps: { title: "Convite de agendamento" }
   });
 }
 

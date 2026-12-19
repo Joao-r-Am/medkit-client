@@ -15,7 +15,11 @@
       @click="showFrom = true"
     >
       <template #append>
-        <q-icon name="event" class="cursor-pointer" @click="showFrom = true">
+        <q-icon
+          name="sym_o_calendar_month"
+          class="cursor-pointer"
+          @click="showFrom = true"
+        >
           <q-popup-proxy cover transition-show="scale" transition-hide="scale">
             <q-date
               v-model="dateFrom"
@@ -38,7 +42,11 @@
       @click="showTo = true"
     >
       <template #append>
-        <q-icon name="event" class="cursor-pointer" @click="showTo = true">
+        <q-icon
+          name="sym_o_calendar_month"
+          class="cursor-pointer"
+          @click="showTo = true"
+        >
           <q-popup-proxy cover transition-show="scale" transition-hide="scale">
             <q-date
               v-model="dateTo"

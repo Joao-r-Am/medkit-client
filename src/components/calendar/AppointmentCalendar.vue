@@ -5,26 +5,31 @@
         col ellipsis: o mês encolhe com reticências em telas estreitas enquanto
         o grupo de navegação mantém a largura de conteúdo (no-wrap).
       -->
-      <div class="row items-center justify-between q-mb-sm">
-        <h3 class="calendar__month col ellipsis">{{ monthLabel }}</h3>
-        <div class="row items-center q-gutter-x-xs no-wrap">
-          <q-btn flat no-caps dense size="sm" label="Hoje" @click="goToday" />
+      <div class="calendar__head">
+        <h2 class="calendar__month ellipsis">{{ monthLabel }}</h2>
+        <div class="calendar__nav">
+          <q-btn
+            class="mk-btn-secondary"
+            label="Hoje"
+            data-test="calendar-today"
+            @click="goToday"
+          />
           <q-btn
             flat
             round
-            dense
-            size="sm"
-            icon="fa-solid fa-chevron-left"
+            class="mk-icon-btn"
+            icon="sym_o_chevron_left"
             aria-label="Mês anterior"
+            data-test="calendar-prev"
             @click="previousMonth"
           />
           <q-btn
             flat
             round
-            dense
-            size="sm"
-            icon="fa-solid fa-chevron-right"
+            class="mk-icon-btn"
+            icon="sym_o_chevron_right"
             aria-label="Próximo mês"
+            data-test="calendar-next"
             @click="nextMonth"
           />
         </div>
@@ -78,7 +83,7 @@
                     {{ formatTime(appointment.startTime) }}
                   </span>
                   <span class="calendar__chip-label">
-                    {{ appointment.patient?.name ?? serviceLabel(appointment) }}
+                    {{ shortName(appointment) }}
                   </span>
                 </button>
 
@@ -86,7 +91,7 @@
                   v-if="hiddenAppointmentsCount(day) > 0"
                   class="calendar__more"
                 >
-                  +{{ hiddenAppointmentsCount(day) }}
+                  +{{ hiddenAppointmentsCount(day) }} mais
                 </span>
               </div>
             </template>
@@ -101,6 +106,7 @@
         :date="selectedDate"
         :appointments="selectedDayAppointments"
         :free-slots="freeSlotsByProfessional"
+        :can-write="canWrite"
         @edit="emit('edit', $event)"
         @remove="emit('remove', $event)"
         @create-for-date="emit('createForDate', $event)"
@@ -109,7 +115,7 @@
     </aside>
 
     <!--
-      Mobile (<1024px): a agenda do dia sobe como sheet inferior (~80vh),
+      Celular (<900px): a agenda do dia sobe como folha de baixo (~80vh),
       estilo Samsung — o calendário do mês fica inteiro visível atrás e o
       dia selecionado continua destacado na grade.
     -->
@@ -120,6 +126,7 @@
           :date="selectedDate"
           :appointments="selectedDayAppointments"
           :free-slots="freeSlotsByProfessional"
+          :can-write="canWrite"
           @edit="emit('edit', $event)"
           @remove="emit('remove', $event)"
           @create-for-date="emit('createForDate', $event)"
@@ -142,7 +149,6 @@ export type {
 
 <script setup lang="ts">
 import { computed, onDeactivated, ref, watch } from "vue";
-import { useQuasar } from "quasar";
 import CalendarDayAgenda from "./CalendarDayAgenda.vue";
 import type {
   CalendarAppointment,
@@ -150,20 +156,20 @@ import type {
   CalendarSlot
 } from "./calendar.types";
 import {
+  isSlotBlocked,
   isSlotTaken,
   professionalColor,
   readableTextColor,
   serviceLabel
 } from "@/utils/appointment-utils";
+import { useCompact } from "@/composables/useCompact";
 import { formatTime, toDateKey } from "@/utils/date";
 
 defineOptions({ name: "AppointmentCalendar" });
 
-const $q = useQuasar();
-
-// Corte único md (1024px): abaixo dele a agenda do dia abre em sheet
-// inferior no lugar do painel lateral.
-const isMobile = computed(() => $q.screen.lt.md);
+// Abaixo de 900px (corte do redesign) a agenda do dia abre em folha de baixo
+// no lugar do painel lateral.
+const isMobile = useCompact();
 const dayAgendaOpen = ref(false);
 
 // Se a janela crescer para o desktop, o sheet não pode ficar pendurado.
@@ -177,20 +183,23 @@ onDeactivated(() => {
   dayAgendaOpen.value = false;
 });
 
-// Abaixo de 600px (corte sm do Quasar) a célula encolhe: linhas mais baixas
-// e menos chips por dia, para o mês inteiro caber sem scroll vertical.
-const isCompact = computed(() => $q.screen.lt.sm);
-const maxChipsPerCell = computed(() => (isCompact.value ? 2 : 3));
+// No celular a célula encolhe (linhas mais baixas, só o número de itens).
+const isCompact = isMobile;
+// Até 2 itens por dia e "+N mais", como no design.
+const maxChipsPerCell = computed(() => (isCompact.value ? 1 : 2));
 
 interface AppointmentCalendarProps {
   appointments: CalendarAppointment[];
   slots?: CalendarSlot[];
   professionals?: CalendarProfessional[];
+  /** Criar/editar/excluir só com `appointments.write`. */
+  canWrite?: boolean;
 }
 
 const props = withDefaults(defineProps<AppointmentCalendarProps>(), {
   slots: () => [],
-  professionals: () => []
+  professionals: () => [],
+  canWrite: true
 });
 
 const emit = defineEmits<{
@@ -198,6 +207,8 @@ const emit = defineEmits<{
   remove: [appointment: CalendarAppointment];
   createForDate: [date: Date];
   createFromSlot: [slot: CalendarSlot];
+  /** Mês visível (do dia 1 ao último, fim do dia): a página carrega o mês. */
+  monthChange: [range: { from: Date; to: Date }];
 }>();
 
 const weekdays = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
@@ -206,6 +217,17 @@ const now = new Date();
 const currentMonth = ref(new Date(now.getFullYear(), now.getMonth(), 1));
 const selectedDate = ref(
   new Date(now.getFullYear(), now.getMonth(), now.getDate())
+);
+
+watch(
+  currentMonth,
+  month => {
+    const from = new Date(month.getFullYear(), month.getMonth(), 1);
+    const to = new Date(month.getFullYear(), month.getMonth() + 1, 0);
+    to.setHours(23, 59, 59, 999);
+    emit("monthChange", { from, to });
+  },
+  { immediate: true }
 );
 
 const todayKey = computed(() => toDateKey(new Date()));
@@ -269,7 +291,7 @@ const freeSlotsByProfessional = computed(() => {
 
   for (const slot of props.slots) {
     if (
-      slot.status !== "AVAILABLE" ||
+      isSlotBlocked(slot) ||
       !slot.startTime ||
       toDateKey(slot.startTime) !== selectedKey.value ||
       isSlotTaken(slot)
@@ -306,7 +328,16 @@ function hiddenAppointmentsCount(day: Date): number {
 }
 
 function isCancelled(appointment: CalendarAppointment): boolean {
-  return appointment.status === "CANCELLED";
+  return String(appointment.status ?? "").toUpperCase() === "CANCELLED";
+}
+
+/** "Gustavo B." no chip: primeiro nome e inicial do último. */
+function shortName(appointment: CalendarAppointment): string {
+  const words = (appointment.patient?.name ?? "").trim().split(/\s+/);
+  if (!words[0]) return serviceLabel(appointment);
+  const last =
+    words.length > 1 ? ` ${words[words.length - 1]!.charAt(0)}.` : "";
+  return `${words[0]}${last}`;
 }
 
 function chipColor(appointment: CalendarAppointment): string {
@@ -374,10 +405,9 @@ function goToday() {
   height: 100%;
   min-height: 600px;
 
-  // 1023.98px = mesmo corte do breakpoint md (1024px) do Quasar: abaixo dele
-  // a grade ocupa a tela inteira (flex column) e a agenda do dia sobe como
-  // sheet (q-dialog) — nunca empilhada e nunca com scroll horizontal.
-  @media (max-width: 1023.98px) {
+  // Abaixo de 900px a grade ocupa a tela inteira (flex column) e a agenda do
+  // dia sobe como folha de baixo — nunca empilhada, sem scroll horizontal.
+  @media (max-width: 899.98px) {
     display: flex;
     flex-direction: column;
     gap: 12px;
@@ -390,11 +420,27 @@ function goToday() {
   }
 }
 
+.calendar__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.calendar__nav {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
+
 .calendar__month {
   margin: 0;
-  font-size: 1.05rem;
-  font-weight: 600;
-  color: var(--app-dark);
+  min-width: 0;
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--mk-ink);
 }
 
 // Grid item: precisa de min-height: 0 para encolher dentro da linha travada
@@ -409,8 +455,8 @@ function goToday() {
   overflow: auto;
   padding: 12px;
   background: #fff;
-  border: 1px solid var(--app-border);
-  border-radius: 12px;
+  border: 1px solid #ede3d2;
+  border-radius: 18px;
 }
 
 .calendar__grid {
@@ -426,7 +472,7 @@ function goToday() {
 // Só no desktop: largura mínima evita que as 7 colunas espremam os chips.
 // Abaixo de 1024px a grade ocupa 100% — sem min-width não existe scroll
 // horizontal (a causa do calendário "jogado para a direita").
-@media (min-width: 1024px) {
+@media (min-width: 900px) {
   .calendar__grid {
     min-width: 560px;
   }
@@ -440,9 +486,11 @@ function goToday() {
 
 .calendar__weekday {
   padding: 6px 0;
-  font-size: 0.6875rem;
-  font-weight: 600;
-  color: #9ca3af;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--mk-muted);
   text-align: center;
 }
 
@@ -462,8 +510,8 @@ function goToday() {
     background-color 0.15s;
 
   &:hover {
-    border-color: rgba(78, 110, 93, 0.55);
-    box-shadow: 0 2px 8px rgba(42, 26, 26, 0.08);
+    background: var(--mk-ivory);
+    border-color: var(--mk-line);
   }
 
   &--outside {
@@ -471,20 +519,15 @@ function goToday() {
     pointer-events: none;
   }
 
-  &--today {
-    background: rgba(78, 110, 93, 0.06);
-    border-color: rgba(78, 110, 93, 0.7);
-
-    .calendar__day-number {
-      background: var(--app-green);
-      color: #fff;
-    }
+  &--today .calendar__day-number {
+    background: var(--mk-sage);
+    color: #fff;
   }
 
   &--selected {
-    background: var(--app-soft);
+    background: var(--mk-sage-soft);
     border-color: transparent;
-    box-shadow: inset 0 0 0 2px var(--app-green);
+    box-shadow: inset 0 0 0 2px var(--mk-sage);
   }
 }
 
@@ -500,9 +543,9 @@ function goToday() {
   min-width: 22px;
   height: 22px;
   padding: 0 4px;
-  font-size: 0.75rem;
-  font-weight: 600;
-  color: #4b5563;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--mk-graphite);
   border-radius: 999px;
 }
 
@@ -551,19 +594,19 @@ function goToday() {
 }
 
 .calendar__more {
-  font-size: 10px;
-  font-weight: 500;
-  color: #6b7280;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--mk-muted);
 }
 
 .calendar__panel {
   height: 100%;
   min-height: 0;
   overflow: hidden;
-  padding: 16px;
+  padding: 18px;
   background: #fff;
-  border: 1px solid var(--app-border);
-  border-radius: 12px;
+  border: 1px solid #ede3d2;
+  border-radius: 18px;
 }
 
 // Sheet mobile: altura fixa de 80vh com o conteúdo rolando dentro; o radius
@@ -573,6 +616,6 @@ function goToday() {
   display: flex;
   flex-direction: column;
   height: 80vh;
-  border-radius: 16px 16px 0 0;
+  border-radius: 20px 20px 0 0;
 }
 </style>

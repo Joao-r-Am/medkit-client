@@ -1,12 +1,16 @@
 import services from "./index";
 import { getWeekRange, toDateKey } from "@/utils/date";
-import type { WeekRange } from "@/utils/date";
 import type {
   IAppointment,
   IPatient,
   IScheduleSlot
 } from "@/interfaces/models";
 import type { SchedulingInviteListItem } from "@/interfaces/scheduling-invite";
+import type {
+  CalendarAppointment,
+  CalendarProfessional,
+  CalendarSlot
+} from "@/components/calendar/calendar.types";
 import { MembershipStatus } from "@/interfaces/clinic";
 import type { DateRange } from "@/utils/dashboard";
 import {
@@ -153,94 +157,89 @@ export function clearCache(): void {
 
 const APPOINTMENT_PRELOAD = "patient,professional,exam,procedure";
 
-type AppointmentFilters = {
+export type AgendaQuery = {
   professionalIds: string[];
-  dateFrom?: string | undefined;
-  dateTo?: string | undefined;
+  /** Início do período (inclusive). */
+  from: Date;
+  /** Fim do período (inclusive): use o fim do dia, a API compara `<=`. */
+  to: Date;
 };
 
-function appointmentKey(variant: string, filters: AppointmentFilters): string {
-  const ids = [...filters.professionalIds].sort().join(",");
-
-  return `appointments:${variant}:${ids}:${filters.dateFrom ?? ""}:${filters.dateTo ?? ""}`;
-}
-
-function listRequest(filters: AppointmentFilters) {
-  return services.appointments.getAll({
-    preload: APPOINTMENT_PRELOAD,
-    limit: 500,
-    ...(filters.professionalIds.length > 0
-      ? { professionalIds: filters.professionalIds }
-      : {}),
-    ...(filters.dateFrom ? { dateFrom: filters.dateFrom } : {}),
-    ...(filters.dateTo ? { dateTo: filters.dateTo } : {})
-  });
+/** Fim do dia de `date` (23:59:59.999, horário local). */
+function endOfDay(date: Date): Date {
+  const end = new Date(date);
+  end.setHours(23, 59, 59, 999);
+  return end;
 }
 
 /**
- * Estado inicial dos filtros de /appointments. Serve tanto como default do
- * prefetch quanto como valor inicial da página, para que a antecipação da
- * primeira navegação e o `onMounted` caiam na MESMA chave de cache.
+ * Período padrão da Tabela: a semana corrente (segunda a domingo). Também é o
+ * do prefetch, para a primeira navegação e o `onMounted` caírem na MESMA chave.
  */
-export function defaultAppointmentFilters(): AppointmentFilters {
+export function defaultAgendaQuery(): AgendaQuery {
   const { from, to } = getWeekRange();
+  return { professionalIds: [], from, to: endOfDay(to) };
+}
 
+/** Converte um intervalo "YYYY-MM-DD" (FilterDateRange) em limites de dia. */
+export function dateKeysToRange(fromKey: string, toKey: string): DateRange {
+  const [fy, fm, fd] = fromKey.split("-").map(Number);
+  const [ty, tm, td] = toKey.split("-").map(Number);
   return {
-    professionalIds: [],
-    dateFrom: toDateKey(from),
-    dateTo: toDateKey(to)
+    from: new Date(fy ?? 0, (fm ?? 1) - 1, fd ?? 1),
+    to: endOfDay(new Date(ty ?? 0, (tm ?? 1) - 1, td ?? 1))
   };
 }
 
-function weeklyRequest(professionalIds: string[], range: WeekRange) {
-  return services.appointments.getAll({
-    preload: APPOINTMENT_PRELOAD,
-    limit: 500,
-    dateFrom: range.from.toISOString(),
-    dateTo: range.to.toISOString(),
-    ...(professionalIds.length > 0 ? { professionalIds } : {})
-  });
-}
+/**
+ * Agendamentos do período, em TODAS as páginas (a API corta em 100 por
+ * página), com paciente, profissional e serviço. Tabela, Calendário e Semana
+ * usam o mesmo loader; a chave começa com `appointments`, então salvar ou
+ * excluir em qualquer tela (`invalidate("appointments")`) recarrega todas.
+ */
+export function loadAgenda(query: AgendaQuery) {
+  const ids = [...query.professionalIds].sort().join(",");
+  const key = `appointments:agenda:${ids}:${query.from.getTime()}:${query.to.getTime()}`;
 
-export function loadCalendarData(filters: AppointmentFilters) {
-  return cached(appointmentKey("calendario", filters), () =>
-    listRequest(filters)
+  return cached(key, () =>
+    fetchAllPages<CalendarAppointment>(
+      page =>
+        services.appointments.getList({
+          page,
+          limit: PAGE_LIMIT,
+          preload: APPOINTMENT_PRELOAD,
+          dateFrom: query.from.toISOString(),
+          dateTo: query.to.toISOString(),
+          ...(query.professionalIds.length > 0
+            ? { professionalIds: query.professionalIds }
+            : {})
+        }) as Promise<PagedResponse<CalendarAppointment>>
+    ).then(result => ({
+      truncated: result.truncated,
+      // bloqueio de agenda gravado como agendamento não é atendimento
+      items: result.items.filter(
+        item => !isAgendaBlock(normalizeAppointment(item))
+      )
+    }))
   );
 }
 
-export function loadTableData(filters: AppointmentFilters) {
-  return cached(appointmentKey("tabela", filters), () => listRequest(filters));
-}
-
-export function loadWeeklyData(professionalIds: string[], range: WeekRange) {
-  const key = `appointments:semana:${[...professionalIds].sort().join(",")}:${range.from.getTime()}:${range.to.getTime()}`;
-
-  return cached(key, () => weeklyRequest(professionalIds, range));
-}
-
-export function loadScheduleSlots() {
-  return cached("scheduleSlots", () =>
-    services.scheduleSlots.getAll({ limit: 500 })
+/** Horários cadastrados (todas as páginas), com os agendamentos de cada um. */
+export function loadScheduleSlots(): Promise<CalendarSlot[]> {
+  return loadAllScheduleSlots().then(
+    result => result.items as unknown as CalendarSlot[]
   );
 }
 
 export function loadProfessionalOptions() {
   return cached("professionals:options", () =>
-    services.professionals.getAll({ limit: 200 })
+    fetchUntilShort<CalendarProfessional>(
+      page =>
+        services.professionals.getAll({ page, limit: PAGE_LIMIT }) as Promise<
+          CalendarProfessional[]
+        >
+    )
   );
-}
-
-export function loadAppointmentsPage(
-  filters: AppointmentFilters,
-  range: WeekRange
-) {
-  return Promise.all([
-    loadCalendarData(filters),
-    loadTableData(filters),
-    loadWeeklyData(filters.professionalIds, range),
-    loadScheduleSlots(),
-    loadProfessionalOptions()
-  ]);
 }
 
 function dayBounds(day: Date): { from: Date; to: Date } {
@@ -259,14 +258,16 @@ export function loadDayAppointments(day: Date = new Date()) {
   const { from, to } = dayBounds(day);
 
   return cached(`appointments:day:${toDateKey(day)}`, async () => {
-    const appointments = (
-      ((await services.appointments.getAll({
+    const { items } = await fetchAllPages<unknown>(page =>
+      services.appointments.getList({
+        page,
+        limit: PAGE_LIMIT,
         preload: APPOINTMENT_PRELOAD,
-        limit: 500,
         dateFrom: from.toISOString(),
         dateTo: to.toISOString()
-      })) ?? []) as unknown[]
-    ).map(normalizeAppointment);
+      })
+    );
+    const appointments = items.map(normalizeAppointment);
 
     return [...appointments].sort(
       (a, b) =>
@@ -341,6 +342,22 @@ async function fetchAllPages<T>(
     items: [first, ...rest].flatMap(page => page.data ?? []),
     truncated: lastPage > MAX_PAGES
   };
+}
+
+/**
+ * Para listas cujo serviço devolve só o array (sem `meta`): pede página a
+ * página até vir uma incompleta.
+ */
+async function fetchUntilShort<T>(
+  fetchPage: (page: number) => Promise<T[] | null | undefined>
+): Promise<T[]> {
+  const items: T[] = [];
+  for (let page = 1; page <= MAX_PAGES; page += 1) {
+    const batch = (await fetchPage(page)) ?? [];
+    items.push(...batch);
+    if (batch.length < PAGE_LIMIT) break;
+  }
+  return items;
 }
 
 const rangeKey = (range: DateRange) =>
@@ -448,15 +465,22 @@ export function loadTodayAppointmentsCount(now: Date = new Date()) {
   const { from, to } = dayBounds(now);
 
   return cached(`appointments:today:${toDateKey(now)}`, async () => {
-    const appointments = (await services.appointments.getAll({
-      limit: 500,
-      dateFrom: from.toISOString(),
-      dateTo: to.toISOString()
-    })) as { status?: string | null }[] | null;
+    const { items } = await fetchAllPages<unknown>(page =>
+      services.appointments.getList({
+        page,
+        limit: PAGE_LIMIT,
+        dateFrom: from.toISOString(),
+        dateTo: to.toISOString()
+      })
+    );
 
-    return (appointments ?? []).filter(
-      appointment => appointment.status !== "CANCELLED"
-    ).length;
+    // status normalizado: o legado grava `cancelled` em minúsculas
+    return items
+      .map(normalizeAppointment)
+      .filter(
+        appointment =>
+          appointment.status !== "CANCELLED" && !isAgendaBlock(appointment)
+      ).length;
   });
 }
 
@@ -496,7 +520,7 @@ export function loadExams() {
 const ROUTE_PREFETCH: Record<string, () => Promise<unknown>> = {
   "/": loadHome,
   "/appointments": () =>
-    loadAppointmentsPage(defaultAppointmentFilters(), getWeekRange()),
+    Promise.all([loadAgenda(defaultAgendaQuery()), loadProfessionalOptions()]),
   "/patients": loadPatients,
   "/registrations/professionals": loadProfessionals,
   "/registrations/procedures": loadProcedures,
