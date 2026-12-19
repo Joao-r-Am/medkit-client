@@ -1,6 +1,6 @@
 /*
- * Fonte única da navegação do app: o menu lateral, a barra inferior do
- * celular, a folha "Mais" e o breadcrumb leem daqui.
+ * Fonte única da navegação do app: o menu lateral (fixo no desktop,
+ * sobreposto no celular) e o breadcrumb leem daqui.
  */
 
 export type NavGroup = "main" | "registrations" | "clinic";
@@ -8,8 +8,6 @@ export type NavGroup = "main" | "registrations" | "clinic";
 export type NavItem = {
   to: string;
   label: string;
-  /** Rótulo curto da barra inferior do celular. */
-  shortLabel?: string;
   /** Ícone de linha (material-symbols-outlined, prefixo `sym_o_`). */
   icon: string;
   group: NavGroup;
@@ -28,7 +26,6 @@ export const NAV_ITEMS: NavItem[] = [
   {
     to: "/appointments",
     label: "Agendamentos",
-    shortLabel: "Agenda",
     icon: "sym_o_calendar_month",
     group: "main",
     permission: "appointments.read"
@@ -71,15 +68,11 @@ export const NAV_ITEMS: NavItem[] = [
   {
     to: "/settings",
     label: "Configurações",
-    shortLabel: "Ajustes",
     icon: "sym_o_settings",
     group: "clinic",
     permission: "clinic.read"
   }
 ];
-
-/** Abas fixas da barra inferior do celular (a 5ª é "Mais"). */
-export const BOTTOM_NAV_PATHS = ["/", "/appointments", "/patients", "/team"];
 
 export function visibleNavItems(can: (code: string) => boolean): NavItem[] {
   return NAV_ITEMS.filter(item => !item.permission || can(item.permission));

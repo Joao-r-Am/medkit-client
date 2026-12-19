@@ -20,7 +20,7 @@
             v-if="can('scheduling_invites.write')"
             class="mk-btn-secondary"
             icon="sym_o_link"
-            label="Enviar convite"
+            :label="compact ? 'Convite' : 'Enviar convite'"
             data-test="home-invite"
             @click="openInvite"
           />
@@ -28,7 +28,7 @@
             v-if="can('appointments.write')"
             color="primary"
             icon="sym_o_add"
-            label="Novo agendamento"
+            :label="compact ? 'Agendar' : 'Novo agendamento'"
             data-test="home-new-appointment"
             @click="openAppointment()"
           />
@@ -179,6 +179,7 @@ import ModalAppointmentEdit from "@/components/modals/ModalAppointmentEdit.vue";
 import ModalInviteCreate from "@/components/modals/ModalInviteCreate.vue";
 import PageHeader from "@/components/ui/PageHeader.vue";
 import StatTile from "@/components/ui/StatTile.vue";
+import { useCompact } from "@/composables/useCompact";
 import { useDashboard } from "@/composables/useDashboard";
 import { useSession } from "@/composables/useSession";
 import type { IAppointment } from "@/interfaces/models";
@@ -202,6 +203,7 @@ import toasty from "@/utils/toast";
 defineOptions({ name: "HomePage" });
 
 const $q = useQuasar();
+const compact = useCompact();
 const { navigate } = useNavigate();
 const { can } = useSession();
 const userStore = useUserStore();
@@ -394,6 +396,18 @@ onUnmounted(() => {
   grid-template-columns: minmax(0, 1.6fr) minmax(300px, 1fr);
   gap: 20px;
   align-items: start;
+}
+
+// Itens de grid encolhem abaixo do conteúdo: sem isso um gráfico desenhado
+// numa largura maior (ex.: depois de girar a tela) segura a coluna larga e a
+// página rola para os lados.
+.mk-home__tiles,
+.mk-home__charts,
+.mk-home__insights,
+.mk-home__grid {
+  > * {
+    min-width: 0;
+  }
 }
 
 // Sem a agenda (sem permissão), o cartão de avisos ocupa a largura toda

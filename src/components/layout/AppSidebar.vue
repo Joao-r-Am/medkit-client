@@ -18,7 +18,7 @@
           }"
           :aria-current="isActive(item.to) ? 'page' : undefined"
           :data-test="`nav-${item.to}`"
-          @click.prevent="navigate(item.to)"
+          @click.prevent="go(item.to)"
         >
           <q-icon :name="item.icon" size="20px" />
           <span class="mk-sidebar__label">{{ item.label }}</span>
@@ -44,7 +44,7 @@
         href="/profile"
         class="mk-sidebar__user"
         data-test="sidebar-profile"
-        @click.prevent="navigate('/profile')"
+        @click.prevent="go('/profile')"
       >
         <AvatarInitials
           :name="userName"
@@ -90,6 +90,14 @@ const { navigate } = useNavigate();
 const { userName, roleName, can, logout } = useSession();
 
 const sections = computed(() => groupedNavItems(can));
+
+// O layout fecha o menu sobreposto do celular ao escolher um destino.
+const emit = defineEmits<{ navigate: [] }>();
+
+function go(to: string) {
+  emit("navigate");
+  navigate(to);
+}
 
 function isActive(to: string): boolean {
   return navItemForPath(route.path)?.to === to;

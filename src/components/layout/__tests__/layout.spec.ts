@@ -115,10 +115,6 @@ const stubs = {
 
 let wrapper: VueWrapper | undefined;
 
-function tabLabels() {
-  return wrapper!.findAll(".mk-bottom-nav__tab").map(tab => tab.text().trim());
-}
-
 beforeEach(() => {
   vi.clearAllMocks();
   fetchMyClinicsMock.mockResolvedValue(undefined);
@@ -144,6 +140,62 @@ beforeEach(() => {
 afterEach(() => {
   wrapper?.unmount();
   wrapper = undefined;
+});
+
+describe("AppLayout", () => {
+  const drawerStub = {
+    name: "QDrawer",
+    props: ["modelValue", "overlay", "behavior"],
+    emits: ["update:modelValue"],
+    template:
+      '<aside :data-open="String(modelValue)" :data-overlay="String(overlay)"><slot /></aside>'
+  };
+
+  async function mountLayout(width: number) {
+    const quasar = await import("quasar");
+    vi.spyOn(quasar, "useQuasar").mockReturnValue({
+      notify: notifyMock,
+      screen: { width }
+    } as unknown as ReturnType<typeof quasar.useQuasar>);
+    const { default: AppLayout } =
+      await import("@/components/layout/AppLayout.vue");
+    wrapper = mount(AppLayout, {
+      slots: { default: "<p>conteúdo</p>" },
+      global: { stubs: { ...stubs, QDrawer: drawerStub } }
+    });
+    await flushPromises();
+  }
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  function drawer() {
+    return wrapper!.find('[data-test="layout-drawer"]');
+  }
+
+  it("no desktop o menu fica fixo e aberto", async () => {
+    await mountLayout(1200);
+
+    expect(drawer().attributes("data-open")).toBe("true");
+    expect(drawer().attributes("data-overlay")).toBe("false");
+    expect(wrapper!.find('[data-test="topbar-menu"]').exists()).toBe(false);
+  });
+
+  it("no celular o menu abre por cima pelo botão e fecha ao navegar", async () => {
+    await mountLayout(390);
+
+    expect(drawer().attributes("data-open")).toBe("false");
+    expect(drawer().attributes("data-overlay")).toBe("true");
+    expect(wrapper!.find(".mk-bottom-nav").exists()).toBe(false);
+
+    await wrapper!.find('[data-test="topbar-menu"]').trigger("click");
+    expect(drawer().attributes("data-open")).toBe("true");
+
+    await wrapper!.find('[data-test="nav-/patients"]').trigger("click");
+    expect(navigateMock).toHaveBeenCalledWith("/patients");
+    expect(drawer().attributes("data-open")).toBe("false");
+  });
 });
 
 describe("AppSidebar", () => {
@@ -232,12 +284,18 @@ describe("AppTopbar", () => {
     expect(wrapper!.find('[data-test="patient-search"]').exists()).toBe(false);
   });
 
-  it("no celular mostra só marca, clínica e avatar", async () => {
+  it("no celular mostra menu, marca e clínica (à direita), sem breadcrumb", async () => {
     await mountTopbar({ compact: true });
 
     expect(wrapper!.find("nav").exists()).toBe(false);
-    await wrapper!.find('[data-test="topbar-profile"]').trigger("click");
-    expect(navigateMock).toHaveBeenCalledWith("/profile");
+    expect(wrapper!.find('[data-test="patient-search"]').exists()).toBe(false);
+    const children = wrapper!.element.children;
+    expect(children[children.length - 1]?.getAttribute("data-test")).toBe(
+      "clinic-switcher"
+    );
+
+    await wrapper!.find('[data-test="topbar-menu"]').trigger("click");
+    expect(wrapper!.emitted("toggle-menu")).toHaveLength(1);
   });
 });
 
@@ -282,48 +340,6 @@ describe("ClinicSwitcher", () => {
     expect(pushMock).not.toHaveBeenCalled();
     expect(notifyMock).toHaveBeenCalledWith(
       expect.objectContaining({ type: "negative" })
-    );
-  });
-});
-
-describe("AppBottomNav", () => {
-  async function mountBottomNav() {
-    const { default: AppBottomNav } =
-      await import("@/components/layout/AppBottomNav.vue");
-    wrapper = mount(AppBottomNav, { global: { stubs } });
-    await flushPromises();
-  }
-
-  it("tem as abas fixas e manda cadastros e configurações para 'Mais'", async () => {
-    await mountBottomNav();
-
-    expect(tabLabels()).toEqual([
-      "Home",
-      "Agenda",
-      "Pacientes",
-      "Equipe",
-      "Mais"
-    ]);
-
-    const sheet = wrapper!.find(".q-dialog-stub").text();
-    expect(sheet).toContain("Profissionais");
-    expect(sheet).toContain("Configurações");
-    expect(sheet).toContain("Sair");
-  });
-
-  it("abas sem permissão somem", async () => {
-    permissions.value = ["patients.read"];
-    await mountBottomNav();
-
-    expect(tabLabels()).toEqual(["Home", "Pacientes", "Mais"]);
-  });
-
-  it("'Mais' fica ativo nas telas que moram nele", async () => {
-    currentRouteMock.value = { path: "/registrations/procedures" };
-    await mountBottomNav();
-
-    expect(wrapper!.find('[data-test="tab-more"]').classes()).toContain(
-      "mk-bottom-nav__tab--active"
     );
   });
 });

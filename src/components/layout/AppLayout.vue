@@ -2,28 +2,30 @@
   <q-layout view="lHh LpR lFf" class="mk-layout">
     <!--
       Desktop (≥ 900px): menu lateral fixo + cabeçalho branco.
-      Celular (< 900px): sem menu lateral; topo compacto + barra inferior.
-      O corte vem de useCompact (mesmo das tabelas e modais).
+      Celular (< 900px): o mesmo menu abre por cima da página pelo botão do
+      topo e fecha ao escolher um item. O corte vem de useCompact (mesmo das
+      tabelas e modais).
     -->
     <q-drawer
-      v-if="!compact"
-      :model-value="true"
+      v-model="drawerOpen"
       side="left"
-      :width="248"
+      :width="compact ? 280 : 248"
       :breakpoint="0"
-      behavior="desktop"
+      :behavior="compact ? 'mobile' : 'desktop'"
+      :overlay="compact"
       class="mk-layout__drawer"
+      data-test="layout-drawer"
     >
-      <AppSidebar />
+      <AppSidebar @navigate="closeOnCompact" />
     </q-drawer>
 
     <q-header class="mk-layout__header">
-      <AppTopbar :title="title" :compact="compact" />
+      <AppTopbar
+        :title="title"
+        :compact="compact"
+        @toggle-menu="drawerOpen = !drawerOpen"
+      />
     </q-header>
-
-    <q-footer v-if="compact" class="mk-layout__footer">
-      <AppBottomNav />
-    </q-footer>
 
     <q-page-container>
       <!--
@@ -32,7 +34,7 @@
         para telas que rolam por dentro (calendário e agenda semanal).
       -->
       <q-page
-        class="mk-layout__page flex column"
+        class="mk-layout__page column no-wrap"
         :class="{ 'overflow-hidden': fit, 'mk-layout__page--compact': compact }"
         :style-fn="fit ? fitStyleFn : undefined"
       >
@@ -43,7 +45,7 @@
 </template>
 
 <script setup lang="ts">
-import AppBottomNav from "@/components/layout/AppBottomNav.vue";
+import { ref, watch } from "vue";
 import AppSidebar from "@/components/layout/AppSidebar.vue";
 import AppTopbar from "@/components/layout/AppTopbar.vue";
 import { useCompact } from "@/composables/useCompact";
@@ -61,6 +63,16 @@ withDefaults(
 );
 
 const compact = useCompact();
+
+// No desktop o menu fica sempre aberto; no celular começa fechado.
+const drawerOpen = ref(!compact.value);
+watch(compact, isCompact => {
+  drawerOpen.value = !isCompact;
+});
+
+function closeOnCompact() {
+  if (compact.value) drawerOpen.value = false;
+}
 
 // Mesma fórmula do padrão do Quasar, mas com `height` em vez de `minHeight`:
 // a página não cresce e cada componente rola por dentro.
@@ -80,9 +92,8 @@ function fitStyleFn(offset: number, height: number) {
   }
 }
 
-// Cabeçalho e rodapé brancos/escuros vêm dos próprios componentes
-.mk-layout__header,
-.mk-layout__footer {
+// O fundo branco do cabeçalho vem do próprio AppTopbar
+.mk-layout__header {
   background: transparent;
   color: inherit;
 }

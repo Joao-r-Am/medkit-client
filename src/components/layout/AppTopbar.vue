@@ -1,23 +1,18 @@
 <template>
   <div class="mk-topbar" :class="{ 'mk-topbar--compact': compact }">
-    <!-- Celular: marca, clínica ativa (abre a troca) e avatar do perfil -->
+    <!-- Celular: botão do menu e marca à esquerda; clínica ativa à direita -->
     <template v-if="compact">
+      <q-btn
+        flat
+        round
+        class="mk-icon-btn mk-icon-btn--lg"
+        icon="sym_o_menu"
+        aria-label="Abrir menu"
+        data-test="topbar-menu"
+        @click="emit('toggle-menu')"
+      />
       <BrandMark tone="dark" :size="30" :show-name="false" />
       <ClinicSwitcher bare class="mk-topbar__clinic" />
-      <button
-        type="button"
-        class="mk-topbar__avatar"
-        aria-label="Meu perfil"
-        data-test="topbar-profile"
-        @click="navigate('/profile')"
-      >
-        <AvatarInitials
-          :name="userName"
-          :letters="1"
-          :size="34"
-          variant="shell"
-        />
-      </button>
     </template>
 
     <template v-else>
@@ -49,7 +44,6 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { useRoute } from "vue-router";
-import AvatarInitials from "@/components/ui/AvatarInitials.vue";
 import BrandMark from "@/components/layout/BrandMark.vue";
 import ClinicSwitcher from "@/components/layout/ClinicSwitcher.vue";
 import PatientSearch from "@/components/layout/PatientSearch.vue";
@@ -64,9 +58,11 @@ const props = defineProps<{
   compact?: boolean;
 }>();
 
+const emit = defineEmits<{ "toggle-menu": [] }>();
+
 const route = useRoute();
 const { navigate } = useNavigate();
-const { userName, hasActiveClinic, can } = useSession();
+const { hasActiveClinic, can } = useSession();
 
 const breadcrumb = computed(() => breadcrumbFor(route.path, props.title));
 </script>
@@ -85,28 +81,20 @@ const breadcrumb = computed(() => breadcrumbFor(route.path, props.title));
 
   &--compact {
     flex-wrap: nowrap;
-    gap: 10px;
+    gap: 6px;
     min-height: 64px;
-    padding: 12px 16px;
+    padding: 10px 12px 10px 8px;
     border-bottom-color: #f1e9da;
   }
 }
 
-.mk-topbar__clinic {
+// Celular: a clínica vai para a direita e encolhe com reticências
+.mk-topbar--compact .mk-topbar__clinic {
   min-width: 0;
-}
-
-.mk-topbar__avatar {
   margin-left: auto;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  border-radius: 999px;
-  cursor: pointer;
 
-  &:focus-visible {
-    outline: 2px solid var(--mk-sage);
-    outline-offset: 2px;
+  :deep(.mk-clinic-switcher__name) {
+    max-width: 42vw;
   }
 }
 

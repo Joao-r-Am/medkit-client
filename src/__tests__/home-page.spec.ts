@@ -24,7 +24,11 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("quasar", () => ({
-  useQuasar: () => ({ dialog: mocks.dialogMock, notify: vi.fn() })
+  useQuasar: () => ({
+    dialog: mocks.dialogMock,
+    notify: vi.fn(),
+    screen: { width: 1200 }
+  })
 }));
 
 vi.mock("@/stores/clinic", () => ({
